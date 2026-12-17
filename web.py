@@ -76,7 +76,7 @@ def _list_generations():
     for p in sorted(OUT_DIR.glob("*.wav"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
             info = sf.info(str(p))
-            items.append({"name": p.name, "duration": info.duration})
+            items.append({"name": p.name, "duration": info.duration, "modified": p.stat().st_mtime})
         except Exception:
             continue
     return items

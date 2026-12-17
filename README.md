@@ -19,14 +19,17 @@ The first time, it installs what it needs into the folder: [uv](https://docs.ast
 
 ## what the page does
 
-| tab | what it's for |
-| --- | --- |
-| **Say something** | One voice, any length. Long text is split into short pieces and joined, since long lines cause most of the mistakes. |
-| **Conversation** | Two people talking: a row per line, each with its own voice, tone and seed. Make one line again without redoing the rest, paste or copy a script. |
-| **Live** | Starts speaking while the rest is still being made, about half a second after you press Speak. |
-| **Tips** | How to get the best takes. |
+It works like an app: sections down the left, the editor in the middle, settings on the right, and a player along the bottom.
 
-On every tab you can pick:
+| section | what it's for |
+| --- | --- |
+| **Text to speech** | One voice, any length. Long text is split into short pieces and joined, since long lines cause most of the mistakes. |
+| **Conversation** | Two people talking: a row per line, each with its own voice, tone and seed. Make one line again without redoing the rest, or edit the whole thing as a script. |
+| **Live** | Starts speaking while the rest is still being made, about a quarter to half a second after you press Speak. |
+| **Library** | Every recording, to search, play, download or delete. |
+| **Guide** | How to get the best takes, the script format and the keyboard shortcuts. |
+
+In the settings you can pick:
 
 - **voice**: female or male
 - **tone**: normal, thinking, happy, excited, serious or shout
@@ -37,7 +40,7 @@ On every tab you can pick:
 - **takes per line**: by default it makes four and keeps the cleanest; one is about twice as fast
 - **steps and guidance**: finer quality settings
 
-Everything is saved as 48 kHz WAV files in `generations/`, and you can play, download or delete them on the page. The blobs at the top move with the voice while something plays.
+Everything is saved as 48 kHz WAV files in `generations/`. New recordings play right away in the player, whose row of blobs moves with the voice, and so does the voice's own blob. `Ctrl + Enter` generates, `Space` plays or pauses, and the page remembers your settings and text.
 
 The page is one file, `page.html`, which the server reads each time the page loads, so you can change it and just reload.
 

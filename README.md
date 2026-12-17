@@ -40,7 +40,7 @@ In the settings you can pick:
 - **takes per line**: by default it makes four and keeps the cleanest; one is about twice as fast
 - **steps and guidance**: finer quality settings
 
-Everything is saved as 48 kHz WAV files in `generations/`. New recordings play right away in the player, whose row of blobs moves with the voice, and so does the voice's own blob. `Ctrl + Enter` generates, `Space` plays or pauses, and the page remembers your settings and text.
+Everything is saved as 48 kHz WAV files in `generations/`. New recordings play right away in the player. Each voice has its own blob, and only the blob of the voice that is speaking moves, bending with the sound; a conversation shows both blobs, which take turns as the lines play. `Ctrl + Enter` generates, `Space` plays or pauses, and the page remembers your settings and text.
 
 The page is one file, `page.html`, which the server reads each time the page loads, so you can change it and just reload.
 

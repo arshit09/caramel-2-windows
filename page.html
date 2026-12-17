@@ -282,7 +282,7 @@
 
   /* ---------- player ---------- */
   .player { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; gap: 18px; padding: 0 20px 0 16px; background: var(--side); border-top: 1px solid var(--line); }
-  #viz { width: 196px; height: 50px; flex: none; }
+  #viz { width: 112px; height: 64px; flex: none; margin: 0 -8px 0 -6px; }
   .np { width: 230px; min-width: 0; flex: none; }
   .np b { display: block; font-weight: 500; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np small { display: block; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -311,7 +311,6 @@
     .thead, .rec.wide { grid-template-columns: 36px minmax(0, 1fr) 80px 108px; }
     .thead .c-voice, .thead .c-when, .rec.wide .c-voice, .rec.wide .c-when { display: none; }
     .guide-grid { grid-template-columns: minmax(0, 1fr); }
-    #viz { width: 120px; }
     .np { width: 180px; }
   }
   @media (max-width: 760px) {
@@ -435,8 +434,8 @@
         <aside class="card inspector" aria-label="Settings">
           <h3>Voice</h3>
           <div class="voices">
-            <label class="voice"><input type="radio" name="voice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" data-seed="11" aria-hidden="true"></canvas><span><b>Female</b><small>Warm, expressive</small></span><span class="check"></span></label>
-            <label class="voice"><input type="radio" name="voice" value="caramel-2-male"><canvas class="blob" data-voice="male" data-seed="23" aria-hidden="true"></canvas><span><b>Male</b><small>Relaxed, friendly</small></span><span class="check"></span></label>
+            <label class="voice"><input type="radio" name="voice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" aria-hidden="true"></canvas><span><b>Female</b><small>Warm, expressive</small></span><span class="check"></span></label>
+            <label class="voice"><input type="radio" name="voice" value="caramel-2-male"><canvas class="blob" data-voice="male" aria-hidden="true"></canvas><span><b>Male</b><small>Relaxed, friendly</small></span><span class="check"></span></label>
           </div>
           <h3>Tone</h3>
           <div class="seg tones" data-group="style"></div>
@@ -526,8 +525,8 @@
           <label class="field"><span>Gap between lines</span><span class="unit"><input type="number" id="gap" value="0.25" min="0" max="3" step="0.05"> seconds</span></label>
           <h3>Cast</h3>
           <div class="cast">
-            <div class="cast-row"><canvas class="blob" data-voice="female" data-seed="11" aria-hidden="true"></canvas>Female<small id="castF"></small></div>
-            <div class="cast-row"><canvas class="blob" data-voice="male" data-seed="23" aria-hidden="true"></canvas>Male<small id="castM"></small></div>
+            <div class="cast-row"><canvas class="blob" data-voice="female" aria-hidden="true"></canvas>Female<small id="castF"></small></div>
+            <div class="cast-row"><canvas class="blob" data-voice="male" aria-hidden="true"></canvas>Male<small id="castM"></small></div>
           </div>
           <p class="help">Pick each line's voice and tone on the line itself. A line's seed picks its take; <b>new take</b> tries another.</p>
           <div data-slot="quality"></div>
@@ -565,8 +564,8 @@
         <aside class="card inspector" aria-label="Settings">
           <h3>Voice</h3>
           <div class="voices">
-            <label class="voice"><input type="radio" name="lvoice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" data-seed="11" aria-hidden="true"></canvas><span><b>Female</b><small>Warm, expressive</small></span><span class="check"></span></label>
-            <label class="voice"><input type="radio" name="lvoice" value="caramel-2-male"><canvas class="blob" data-voice="male" data-seed="23" aria-hidden="true"></canvas><span><b>Male</b><small>Relaxed, friendly</small></span><span class="check"></span></label>
+            <label class="voice"><input type="radio" name="lvoice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" aria-hidden="true"></canvas><span><b>Female</b><small>Warm, expressive</small></span><span class="check"></span></label>
+            <label class="voice"><input type="radio" name="lvoice" value="caramel-2-male"><canvas class="blob" data-voice="male" aria-hidden="true"></canvas><span><b>Male</b><small>Relaxed, friendly</small></span><span class="check"></span></label>
           </div>
           <h3>Tone</h3>
           <div class="seg tones" data-group="lstyle"></div>
@@ -667,7 +666,18 @@ function safeName(s, fallback) {
   return s || fallback;
 }
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function voiceOf(name) { return /female/i.test(name) ? 'female' : /male/i.test(name) ? 'male' : ''; }
+// What the page knows about each recording it made: its voice, or for a conversation
+// who speaks when ({parts: [[voice, start, end], ...]}), so the right blob moves.
+const recInfo = JSON.parse(localStorage.getItem('caramel-recs') || '{}');
+function noteRec(name, info) {
+  if (info) recInfo[name] = info; else delete recInfo[name];
+  localStorage.setItem('caramel-recs', JSON.stringify(recInfo));
+}
+function voiceOf(name) {
+  const info = recInfo[name];
+  if (info) return info.voice || '';
+  return /female/i.test(name) ? 'female' : /male/i.test(name) ? 'male' : '';
+}
 function fmtTime(s) { s = isFinite(s) ? Math.max(0, s) : 0; return `${Math.floor(s / 60)}:${pad2(Math.floor(s % 60))}`; }
 function fmtLen(s) { return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`; }
 function ago(ts) {
@@ -701,9 +711,10 @@ let busyCount = 0, liveVoice = '', busyKey = '', liveWaiting = false;
 function busy(on) { busyCount = Math.max(0, busyCount + (on ? 1 : -1)); $('topline').classList.toggle('on', busyCount > 0); }
 
 // =====================================================================
-// Blobs: drawn in code, each a wobbly outline filled with a pattern.
-// They wobble near the pointer, breathe while a line is being made,
-// and move with the voice while audio plays.
+// Blobs: drawn in code, each an outline filled with a pattern and paper
+// grain. Each voice has its own blob. A blob holds still until its voice
+// speaks; then the whole of it, edge and pattern together, is bent by a
+// flowing field as strong as the voice. It breathes while its line is made.
 // =====================================================================
 const TAU = Math.PI * 2;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -723,6 +734,7 @@ const STYLES = [
   ['wheel', 'coral', 'cream', 'butter'], ['dots', 'navy', 'sky', 'pink'], ['rays', 'teal', 'butter', 'cream'],
 ];
 const VOICE_STYLE = {female: ['rays', 'pink', 'coral', 'plum'], male: ['dots', 'green', 'cream', 'butter']};
+const VOICE_SEED = {female: 11, male: 23};
 
 function mulberry32(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -734,8 +746,11 @@ function makeBlob(seed, style) {
     const a = r() * TAU, d = Math.sqrt(r()) * 1.08;
     return [Math.cos(a) * d, Math.sin(a) * d, 0.035 + r() * 0.06, r() < 0.62 ? 0 : 1, r() * TAU];
   });
-  return {style, harm, dots, spin: (r() - 0.5) * 0.22, tilt: r() * TAU, wob: 0, n: 8 + Math.floor(r() * 8)};
+  // e: how strongly it moves now (0 still, about 1 at full voice); ph: where its field has flowed to
+  return {style, harm, dots, spin: (r() - 0.5) * 0.22, tilt: r() * TAU, n: 8 + Math.floor(r() * 8),
+          e: 0, ph: r() * 50, field: r() * 40};
 }
+const voiceBlob = v => makeBlob(VOICE_SEED[v], VOICE_STYLE[v]);
 
 function blobPath(ctx, b, R, t, wob) {
   const N = 72, pts = [];
@@ -858,6 +873,30 @@ const PATTERNS = {
   },
 };
 
+// Paper grain: fine speckle over soft blotches, laid over the blob in soft-light
+let grainTile = null;
+function grain() {
+  if (grainTile) return grainTile;
+  const n = 192, cell = 12, g = n / cell, r = mulberry32(4242);
+  const coarse = Array.from({length: g * g}, () => r());
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(n, n);
+  const at = (i, j) => coarse[((j + g) % g) * g + (i + g) % g];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy);
+    let u = fx - i, v = fy - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    const blot = (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+    const val = 128 + (r() - 0.5) * 120 + (blot - 0.5) * 90;
+    const k = (y * n + x) * 4;
+    img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, val));
+    img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return (grainTile = cv);
+}
+
 function drawBlob(ctx, b, cx, cy, R, t, wob) {
   const [kind, base, a, c] = b.style;
   ctx.save();
@@ -866,8 +905,16 @@ function drawBlob(ctx, b, cx, cy, R, t, wob) {
   ctx.fillStyle = C[base];
   ctx.fill();
   ctx.clip();
+  ctx.save();
   ctx.rotate(b.tilt + b.spin * t);
   PATTERNS[kind](ctx, R, t, b, C[a], C[c], C[base]);
+  ctx.restore();
+  const s = Math.max(0.5, Math.min(1.6, R / 90));  // grain keeps about the same look at every size
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = 0.55;
+  ctx.scale(s, s);
+  ctx.fillStyle = ctx.createPattern(grain(), 'repeat');
+  ctx.fillRect(-R * 1.6 / s, -R * 1.6 / s, R * 3.2 / s, R * 3.2 / s);
   ctx.restore();
 }
 
@@ -879,15 +926,111 @@ function fit(cv) {
   return [w, h];
 }
 
+// A blob is drawn still once, into a square with room around it to move.
+const ROOM = 1.7;
+function blobSource(b, R) {
+  const S = Math.ceil(R * 2 * ROOM);
+  if (b.src && b.src.width === S) return b.src;
+  const cv = b.src || document.createElement('canvas');
+  cv.width = cv.height = S;
+  drawBlob(cv.getContext('2d'), b, S / 2, S / 2, R, 0, 0);
+  b.src = cv; b.srcNew = true;
+  return cv;
+}
+
+// One WebGL canvas, shared by every blob, bends a still blob with a flowing
+// noise field. Without WebGL the outline wobbles instead.
+const warp = (() => {
+  if (reduceMotion) return null;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const gl = cv.getContext('webgl', {premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false});
+  if (!gl) return null;
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main() { uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 uv;
+    uniform sampler2D img;
+    uniform float amp, ph, field;
+    vec2 grad(vec2 i) { float h = fract(sin(dot(i + field, vec2(127.1, 311.7))) * 43758.5453) * 6.2831853; return vec2(cos(h), sin(h)); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+      return mix(mix(dot(grad(i), f), dot(grad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),
+                 mix(dot(grad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(grad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x), u.y);
+    }
+    void main() {
+      // big slow bends, with a little finer motion on top
+      vec2 q = uv * 2.8;
+      vec2 d = vec2(noise(q + vec2(0.0, ph)), noise(q + vec2(4.7, -0.9 * ph)))
+             + 0.22 * vec2(noise(q * 2.0 + vec2(1.4 * ph, 1.3)), noise(q * 2.0 + vec2(7.1, 1.2 * ph)));
+      gl_FragColor = texture2D(img, uv + d * amp);
+    }`));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const u = name => gl.getUniformLocation(prog, name);
+  const uAmp = u('amp'), uPh = u('ph'), uField = u('field');
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const textures = new WeakMap();
+  // Bends b's still image by amp (a share of the square) and returns the canvas holding it, top left
+  return (b, src, amp) => {
+    const S = src.width;
+    if (cv.width < S || cv.height < S) { cv.width = Math.max(cv.width, S); cv.height = Math.max(cv.height, S); }
+    let tex = textures.get(b);
+    if (!tex) { tex = gl.createTexture(); textures.set(b, tex); b.srcNew = true; }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (b.srcNew) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      b.srcNew = false;
+    }
+    gl.viewport(0, cv.height - S, S, S);
+    gl.uniform1f(uAmp, amp); gl.uniform1f(uPh, b.ph); gl.uniform1f(uField, b.field);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return cv;
+  };
+})();
+
+// Draws b at (cx, cy) with radius R times scale, moving as much as b.e says.
+// grow: how much it swells (or, below 0, shrinks to keep inside a small canvas) at full voice.
+function paintBlob(ctx, b, cx, cy, R, dt, grow = 0, scale = 1) {
+  const moving = b.e > 0 && !reduceMotion;
+  if (moving) b.ph += dt * (0.3 + 2.2 * b.e);  // a louder voice flows faster
+  if (scale < 0.02) return;
+  if (moving && !warp) return drawBlob(ctx, b, cx, cy, R * scale, b.ph, b.e * 4);
+  const src = blobSource(b, R), S = src.width;
+  const img = moving ? warp(b, src, b.e * 0.12) : src;
+  const k = S * scale * (moving ? 1 + b.e * grow : 1);
+  if (k === S) ctx.drawImage(img, 0, 0, S, S, Math.round(cx - S / 2), Math.round(cy - S / 2), S, S);
+  else ctx.drawImage(img, 0, 0, S, S, cx - k / 2, cy - k / 2, k, k);
+}
+// Eases b.e toward want: quick to start moving, slow to settle (the same at any frame rate)
+let easeUp = 0.3, easeDown = 0.07;
+function ease(b, want) { b.e += (want - b.e) * (want > b.e ? easeUp : easeDown); if (b.e < 0.004 && want === 0) b.e = 0; }
+
 // =====================================================================
 // Audio: one player and one analyser. Everything that plays, including
 // live speech, goes through the analyser so the blobs can follow it.
 // =====================================================================
 const player = $('player');
 let actx = null, analyser = null, abuf = null, level = 0, hooked = false;
-const levels = new Float32Array(90);
-let speaking = null;  // {voice, key, live}
-let now = null;       // what the player holds: {url, key, voice, title, sub, download}
+let speaking = null;  // {voice, key, live, parts}
+let now = null;       // what the player holds: {url, key, voice, parts, title, sub, download}
 function audioCtx() {
   if (!actx) {
     actx = new AudioContext({sampleRate: 48000});
@@ -935,7 +1078,7 @@ function markPlaying() {
   const key = now && !player.paused ? now.key : null;
   for (const el of $$('.rec[data-key], .line[data-key]')) el.classList.toggle('playing', el.dataset.key === key);
 }
-player.addEventListener('play', () => { speaking = now ? {voice: now.voice, key: now.key} : null; renderNow(); markPlaying(); });
+player.addEventListener('play', () => { speaking = now ? {voice: now.voice, key: now.key, parts: now.parts} : null; renderNow(); markPlaying(); });
 for (const ev of ['pause', 'ended']) player.addEventListener(ev, () => { if (speaking && !speaking.live) speaking = null; renderNow(); markPlaying(); });
 player.addEventListener('loadedmetadata', renderNow);
 $('playBtn').onclick = togglePlay;
@@ -944,77 +1087,122 @@ $('seek').addEventListener('input', () => { seeking = true; $('seek').style.setP
 $('seek').addEventListener('change', () => { if (player.duration) player.currentTime = $('seek').value / 1000 * player.duration; seeking = false; });
 
 // =====================================================================
-// Animation: the player's blob strip, the live stage, and every small blob
+// Animation: only the blob of the voice that is speaking moves: the
+// player's blob, the live stage, and the row or line being played.
 // =====================================================================
-let pointer = null;
-window.addEventListener('pointermove', e => { pointer = [e.clientX, e.clientY]; }, {passive: true});
-document.addEventListener('pointerleave', () => { pointer = null; });
-function pointerNear(cv, dpr, x, y) {
-  if (!pointer || reduceMotion) return Infinity;
-  const r = cv.getBoundingClientRect();
-  return Math.hypot((pointer[0] - r.left) * dpr - x, (pointer[1] - r.top) * dpr - y);
-}
-
-const vizBlobs = Array.from({length: 6}, (_, i) => makeBlob(i + 1, STYLES[(i * 5 + 2) % STYLES.length]));
-const stageBlobs = {female: makeBlob(11, VOICE_STYLE.female), male: makeBlob(23, VOICE_STYLE.male)};
-const small = new WeakMap();
-function smallBlob(cv) {
-  let b = small.get(cv);
-  if (!b) {
-    const seed = cv.dataset.seed ? +cv.dataset.seed : hash(cv.dataset.key || cv.dataset.voice || 'x') % 997;
-    const style = VOICE_STYLE[cv.dataset.voice] || STYLES[(cv.dataset.style ? +cv.dataset.style : seed) % STYLES.length];
-    b = makeBlob(seed, style);
-    small.set(cv, b);
+// Who speaks now: 'female' or 'male', 'both' for a recording that mixes the
+// voices in an order the page doesn't know, or '' for nobody
+function speakerNow() {
+  if (!speaking) return '';
+  if (speaking.parts) {
+    const t = player.currentTime;
+    const part = speaking.parts.find(([, a, b]) => t >= a && t < b + 0.1);
+    return part ? part[0] : '';
   }
-  return b;
+  return speaking.voice || 'both';
 }
+const moves = (v, who) => !!v && (who === v || who === 'both');
 
-function drawViz(t, thinking) {
+// The player shows the blob of the voice it holds, or both for a conversation
+const cast = {female: voiceBlob('female'), male: voiceBlob('male')};
+const castAt = {female: {x: 0.3, s: 0.78, a: 0.45}, male: {x: 0.7, s: 0.78, a: 0.45}};
+let castDrawn = '';
+function drawCast(dt, who, energy) {
   const cv = $('viz');
   if (!cv.offsetParent) return;
   const s = fit(cv);
   if (!s) return;
-  const [w, h] = s, ctx = cv.getContext('2d'), dpr = w / cv.clientWidth;
+  const [w, h] = s, ctx = cv.getContext('2d'), one = now && now.voice;
+  const playing = speaking && !speaking.live && speaking.key === (now && now.key);
+  let settled = true;
+  for (const v of ['female', 'male']) {
+    const p = castAt[v], b = cast[v];
+    const want = one ? {x: one === v ? 0.5 : p.x, s: one === v ? 1 : 0, a: 1}
+                     : {x: v === 'female' ? 0.3 : 0.7, s: 0.78, a: now ? 1 : 0.45};
+    for (const k of ['x', 's', 'a']) {
+      p[k] += (want[k] - p[k]) * 0.16;
+      if (Math.abs(want[k] - p[k]) < 0.002) p[k] = want[k]; else settled = false;
+    }
+    ease(b, playing && moves(v, who) ? energy : 0);
+    if (b.e) settled = false;
+  }
+  if (settled && castDrawn === `${one}${!!now}${w}x${h}`) return;
+  castDrawn = settled ? `${one}${!!now}${w}x${h}` : '';
   ctx.clearRect(0, 0, w, h);
-  const n = vizBlobs.length, cw = w / n, R = Math.min(cw, h) * 0.42;
-  vizBlobs.forEach((b, i) => {
-    const cx = (i + 0.5) * cw, cy = h / 2;
-    let want = Math.max(0, 1.6 - pointerNear(cv, dpr, cx, cy) / cw) * 1.6;
-    const lv = levels[Math.min(levels.length - 1, i * 6)];  // a ripple along the strip
-    want += lv * 5 + thinking * (0.5 + 0.5 * Math.sin(t * 3 - i * 0.7));
-    b.wob += (want - b.wob) * 0.08;
-    drawBlob(ctx, b, cx, cy, R * (1 + lv * 0.1), t + i * 0.37, reduceMotion ? 0 : b.wob);
-  });
+  for (const v of ['female', 'male']) {
+    const p = castAt[v];
+    ctx.globalAlpha = p.a;
+    paintBlob(ctx, cast[v], w * p.x, h / 2, h * 0.4, dt, -0.06, p.s);
+  }
+  ctx.globalAlpha = 1;
 }
 
-function drawStage(t, thinking) {
+// The live stage: the chosen voice's blob, large
+const stageCast = {female: voiceBlob('female'), male: voiceBlob('male')};
+let stageDrawn = '';
+function drawStage(dt, energy, breath) {
   const cv = $('stage');
   if (!cv.offsetParent) return;
   const s = fit(cv);
   if (!s) return;
-  const [w, h] = s, ctx = cv.getContext('2d'), dpr = w / cv.clientWidth;
+  const [w, h] = s, ctx = cv.getContext('2d');
+  const v = short(radio('lvoice') || 'female'), b = stageCast[v] || stageCast.female;
+  ease(b, speaking && speaking.live ? energy : liveWaiting ? breath : 0);
+  if (!b.e && stageDrawn === `${v}${w}x${h}`) return;
+  stageDrawn = b.e ? '' : `${v}${w}x${h}`;
   ctx.clearRect(0, 0, w, h);
-  const v = short(radio('lvoice') || 'female');
-  const b = stageBlobs[v] || stageBlobs.female;
-  const lv = speaking && speaking.live ? level : 0;
-  const R = Math.min(w, h) * 0.27, cx = w / 2, cy = h * 0.46;
-  let want = 0.3 + Math.max(0, 1.5 - pointerNear(cv, dpr, cx, cy) / R) * 1.2;
-  want += lv * 7 + (liveWaiting ? thinking * 1.6 : 0);
-  b.wob += (want - b.wob) * 0.1;
-  for (let k = 0; k < 3; k++) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * (1.25 + k * 0.22 + lv * 0.5 * (1 - k * 0.25)), 0, TAU);
-    ctx.strokeStyle = `rgba(242, 180, 92, ${(0.08 + lv * 0.4) / (k + 1)})`;
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.stroke();
-  }
-  drawBlob(ctx, b, cx, cy, R * (1 + lv * 0.12), t, reduceMotion ? 0 : b.wob);
+  paintBlob(ctx, b, w / 2, h * 0.46, Math.min(w, h) * 0.3, dt, 0.05);
 }
 
-let frameNo = 0;
+// Small blobs show their voice's blob, both voices for a recording that mixes
+// them, or for the logo and the empty Library a blob of their own. They are
+// drawn once, and again only while their voice speaks.
+const actors = new WeakMap();
+function actorFor(cv) {
+  let a = actors.get(cv);
+  if (!a) {
+    const v = cv.dataset.voice;
+    if (VOICE_SEED[v]) a = {blobs: [voiceBlob(v)], voices: [v]};
+    else if (cv.dataset.key) a = {blobs: [voiceBlob('female'), voiceBlob('male')], voices: ['female', 'male']};
+    else a = {blobs: [makeBlob(+cv.dataset.seed || 1, STYLES[(+cv.dataset.style || 0) % STYLES.length])], voices: ['']};
+    actors.set(cv, a);
+  }
+  return a;
+}
+function drawSmall(dt, who, energy, breath) {
+  const vh = innerHeight;
+  for (const cv of document.querySelectorAll('canvas.blob')) {
+    if (!cv.offsetParent) continue;
+    const r = cv.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > vh) continue;
+    const a = actorFor(cv), key = cv.dataset.key;
+    const playing = speaking && key && key === speaking.key;
+    const making = busyCount && (key ? key === busyKey : !liveWaiting);
+    let moving = false;
+    a.blobs.forEach((b, i) => {
+      const v = a.voices[i];
+      ease(b, Math.max(playing && moves(v, who) ? energy : 0, making && v && (key || v === liveVoice) ? breath : 0));
+      if (b.e) moving = true;
+    });
+    const s = fit(cv);
+    if (!s) continue;
+    const [w, h] = s, size = `${w}x${h}`;
+    if (!moving && a.drawn === size) continue;
+    a.drawn = moving ? '' : size;
+    const ctx = cv.getContext('2d'), m = Math.min(w, h);
+    ctx.clearRect(0, 0, w, h);
+    if (a.blobs.length === 1) paintBlob(ctx, a.blobs[0], w / 2, h / 2, m * 0.42, dt, -0.12);
+    else {
+      paintBlob(ctx, a.blobs[0], w * 0.36, h * 0.38, m * 0.3, dt, -0.12);
+      paintBlob(ctx, a.blobs[1], w * 0.64, h * 0.62, m * 0.3, dt, -0.12);
+    }
+  }
+}
+
+let lastMs = 0;
 function frame(ms) {
-  frameNo++;
-  const t = reduceMotion ? 0 : ms / 1000;
+  const dt = Math.min(0.1, Math.max(0, (ms - lastMs) / 1000));
+  lastMs = ms;
   let target = 0;
   if (analyser && speaking) {
     analyser.getFloatTimeDomainData(abuf);
@@ -1022,12 +1210,13 @@ function frame(ms) {
     for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
     target = Math.min(1, Math.sqrt(s / abuf.length) * 5);
   }
-  level += (target - level) * (target > level ? 0.45 : 0.1);
-  levels.copyWithin(1, 0); levels[0] = level;
-  const thinking = busyCount > 0 ? 0.55 + 0.35 * Math.sin(t * 2.2) : 0;
+  level += (target - level) * (1 - Math.exp(-dt * (target > level ? 36 : 6.3)));
+  easeUp = 1 - Math.exp(-dt * 21); easeDown = 1 - Math.exp(-dt * 4.4);
+  const who = speakerNow(), energy = Math.min(1, level * 1.1);
+  const breath = busyCount > 0 ? 0.1 + 0.06 * Math.sin(ms / 1000 * 2.4) : 0;  // while a line is made
 
-  drawViz(t, thinking);
-  drawStage(t, thinking);
+  drawCast(dt, who, energy);
+  drawStage(dt, energy, breath);
 
   // the player's position
   if (now && player.duration && !seeking) {
@@ -1037,27 +1226,7 @@ function frame(ms) {
     $('tCur').textContent = fmtTime(player.currentTime);
   }
 
-  // avatars and thumbnails; idle ones redraw at a third of the rate
-  const vh = innerHeight;
-  for (const cv of document.querySelectorAll('canvas.blob')) {
-    if (!cv.offsetParent) continue;
-    const r = cv.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > vh) continue;
-    const b = smallBlob(cv);
-    const card = cv.closest('.voice, .line, .rec, .cast-row, .brand, .empty');
-    let want = card && card.matches(':hover') ? 1.4 : 0.15;
-    const key = cv.dataset.key, voice = cv.dataset.voice;
-    if (speaking && ((key && key === speaking.key) || (!key && voice && voice === speaking.voice))) want += level * 6;
-    if (busyCount && ((key && key === busyKey) || (!key && voice && voice === liveVoice))) want += thinking;
-    if (want < 0.3 && b.wob < 0.3 && b.drawn && frameNo % 3) continue;
-    b.wob += (want - b.wob) * 0.12;
-    const s = fit(cv);
-    if (!s) continue;
-    const [w, h] = s, ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, w, h);
-    drawBlob(ctx, b, w / 2, h / 2, Math.min(w, h) * 0.42, t, reduceMotion ? 0 : b.wob);
-    b.drawn = true;
-  }
+  drawSmall(dt, who, energy, breath);
   if (reduceMotion) setTimeout(() => requestAnimationFrame(frame), 400);
   else requestAnimationFrame(frame);
 }
@@ -1178,6 +1347,7 @@ let items = [];
 function itemMedia(it) {
   const v = voiceOf(it.name);
   return {url: `/generations/${encodeURIComponent(it.name)}?m=${it.modified || 0}`, key: 'rec:' + it.name, voice: v,
+          parts: (recInfo[it.name] || {}).parts,
           title: it.name.replace(/\.wav$/i, ''), sub: [fmtLen(it.duration), cap(v), ago(it.modified)].filter(Boolean).join(' · '), download: it.name};
 }
 function recRow(it, wide) {
@@ -1214,6 +1384,15 @@ function renderRecent() {
 }
 async function loadList(autoplay = null) {
   try { items = (await fetch('/api/list').then(r => r.json())).items || []; } catch { return; }
+  // A conversation joined before the page kept timelines: work its timeline out from its lines
+  const joined = convo.folder && items.find(x => x.name === `${convo.folder}.wav`);
+  if (joined && !recInfo[joined.name] && convo.lines.length && convo.lines.every(isFresh)) {
+    convoParts(convo.lines, joined.duration).then(parts => {
+      if (!parts) return;
+      noteRec(joined.name, {voice: '', parts}); saveConvo();
+      renderLibrary(); renderRecent();
+    });
+  }
   $('libCount').textContent = items.length || '';
   renderLibrary(); renderRecent();
   if (autoplay) { const it = items.find(x => x.name === autoplay); if (it) playMedia(itemMedia(it)); }
@@ -1231,7 +1410,7 @@ document.addEventListener('click', async e => {
   if (act === 'del') {
     if (!confirm(`Delete ${it.name}? This can't be undone.`)) return;
     if (now && now.key === 'rec:' + it.name) stopPlayer();
-    try { await api('/api/delete', {name: it.name}); } catch (err) { alert(err.message); }
+    try { await api('/api/delete', {name: it.name}); noteRec(it.name, null); } catch (err) { alert(err.message); }
     return loadList();
   }
   playMedia(itemMedia(it));
@@ -1298,6 +1477,7 @@ $('sayBtn').onclick = async () => {
       working(st, 'Joining the pieces...', t0);
       result = await api('/api/join', {files, gap: 0.12, name});
     }
+    noteRec(result.name, {voice: short(voice)});
     const secs = (performance.now() - t0) / 1000;
     setStatus(st, `Saved ${result.name}: ${result.duration.toFixed(1)} s of audio, made in ${secs.toFixed(1)} s.`, 'ok');
     $('fname').value = '';
@@ -1352,7 +1532,7 @@ function renderLines() {
     const playing = now && now.key === `line:${i}` && !player.paused;
     return `
     <div class="line${i === busyLine ? ' busy' : ''}${playing ? ' playing' : ''}" data-i="${i}" data-key="line:${i}">
-      <div class="face"><canvas class="blob" data-voice="${l.who}" data-key="line:${i}" data-seed="${(l.who === 'male' ? 23 : 11) + i * 2}" aria-hidden="true"></canvas><span class="num">${pad2(i + 1)}</span></div>
+      <div class="face"><canvas class="blob" data-voice="${l.who}" data-key="line:${i}" aria-hidden="true"></canvas><span class="num">${pad2(i + 1)}</span></div>
       <div class="who">
         <select data-k="who" aria-label="Voice of line ${i + 1}"><option value="female" ${l.who === 'female' ? 'selected' : ''}>Female</option><option value="male" ${l.who === 'male' ? 'selected' : ''}>Male</option></select>
         <select data-k="tone" aria-label="Tone of line ${i + 1}">${TONES.map(t => `<option value="${t}" ${l.tone === t ? 'selected' : ''}>${cap(t)}</option>`).join('')}</select>
@@ -1455,6 +1635,26 @@ $('scriptApply').onclick = () => {
   convo.lines = lines; saveConvo(); renderLines(); closeScript();
 };
 
+// Who speaks when in a joined conversation, worked out from its lines and its length,
+// so the two blobs take turns as it plays
+function audioLength(url) {
+  return new Promise(done => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => done(isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () => done(0);
+    a.src = url;
+  });
+}
+async function convoParts(lines, total) {
+  for (const l of lines) if (!l.dur) l.dur = await audioLength(`/generations/${encodeURIComponent(l.file)}?v=${hash(l.made || '')}`);
+  const sum = lines.reduce((s, l) => s + l.dur, 0);
+  const gap = lines.length > 1 ? (total - sum) / (lines.length - 1) : 0;
+  if (!lines.every(l => l.dur > 0) || gap < -0.02 || gap > 3.05) return null;
+  let t = 0;
+  return lines.map(l => { const p = [l.who, +t.toFixed(3), +(t + l.dur).toFixed(3)]; t += l.dur + gap; return p; });
+}
+
 let convoBusy = false;
 async function makeConvo(only = null) {
   if (convoBusy) return;
@@ -1474,13 +1674,16 @@ async function makeConvo(only = null) {
       const seed = l.seed ?? 697;
       const r = await api('/api/generate', {text: l.text.trim(), voice: 'caramel-2-' + l.who, style: l.tone, seed, ...quality(),
                                             output: `${folder}/${pad2(i + 1)}`});
-      l.seed = seed; l.file = r.name; l.made = lineKey(l);
+      l.seed = seed; l.file = r.name; l.made = lineKey(l); l.dur = r.duration;
       saveConvo();
     }
     busyLine = -1; busyKey = ''; renderLines();
     working(st, 'Joining the lines...', t0);
     const gap = Math.max(0, Math.min(3, Number($('gap').value) || 0));
     const r = await api('/api/join', {files: lines.map(l => l.file), gap, name: folder});
+    const parts = await convoParts(lines, r.duration);
+    noteRec(r.name, parts ? {voice: '', parts} : null);
+    saveConvo();
     const secs = (performance.now() - t0) / 1000;
     setStatus(st, `Saved ${r.name}: ${r.duration.toFixed(1)} s of audio, made in ${secs.toFixed(0)} s.`, 'ok');
     await loadList(r.name);
@@ -1544,6 +1747,7 @@ $('liveBtn').onclick = async () => {
         setStatus(st, `Speaking. First sound after ${((performance.now() - t0) / 1000).toFixed(2)} s.`);
       }
     }
+    if (file) noteRec(file, {voice: short(voice)});
     setStatus(st, `Done: ${total.toFixed(1)} s of audio, saved as ${file}.`, 'ok');
     setTimeout(() => loadList(), 300);
     setTimeout(() => { if (speaking === token) { speaking = null; stageState('ready to speak'); } }, Math.max(0, (at - ctx.currentTime) * 1000));

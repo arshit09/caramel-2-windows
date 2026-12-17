@@ -1,0 +1,8 @@
+# Two old friends catch up. Make it with:
+#   .venv\Scripts\python.exe dialogue.py examples\apartment.txt
+# or paste these lines into the Conversation tab of the web page ("paste a script").
+female excited: Wait, hold on... you actually got the apartment?
+male happy: I did. <p:500> I, um... I still can't believe it.
+female thinking: The one with the little balcony? With the, uh, the weird blue door?
+male: That one. <p:200> Come over this weekend, I will make dinner.
+female shout: I am bringing the cake!

@@ -1,409 +1,73 @@
-"""Caramel-2's local web page."""
+"""Caramel-2's local web page: say one line, make a conversation between both voices, or speak live.
+
+Modified from the original Caramel-2 web.py: the page itself is now page.html, with conversation and
+live tabs, splitting long text, file names, deleting recordings, and animated blobs. The page opens
+right away and shows that the model is loading.
+"""
 
 import argparse
 import json
+import queue
+import re
+import shutil
 import sys
+import threading
 import time
+import urllib.request
+import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-import soundfile as sf
 
-from caramel import OUT_DIR, VOICES, CaramelEngine
+def _running_caramel(port: int) -> bool:
+    """True if Caramel-2 answers on the port, ready or still loading its model."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=3) as r:
+            info = json.loads(r.read())
+            return "device" in info or "loading" in info
+    except Exception:
+        return False
+
+
+# Opened twice? Show the copy that is already running. This comes before importing PyTorch, which
+# takes a while, so a second double-click on start.bat answers at once.
+if __name__ == "__main__" and not any(a.startswith("--port") for a in sys.argv) and _running_caramel(7860):
+    print("Caramel-2 is already running in another window: http://127.0.0.1:7860", flush=True)
+    if "--open" in sys.argv:
+        webbrowser.open("http://127.0.0.1:7860")
+    sys.exit(0)
+
+import numpy as np
+import soundfile as sf
+import torch
+
+from caramel import OUT_DIR, SAMPLE_RATE, STYLES, VOICES, WEIGHTS, CaramelEngine, _master_audio
 
 MAX_REQUEST_BYTES = 1_000_000
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}")
 
-HTML = r"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Caramel-2</title>
-<style>
-  :root {
-    --serif: "Linux Libertine", Georgia, Times, "Source Serif Pro", serif;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: Menlo, Consolas, "Liberation Mono", monospace;
-    --bg: #ffffff;
-    --fg: #202122;
-    --muted: #54595d;
-    --rule: #a2a9b1;
-    --border: #c8ccd1;
-    --surface: #f8f9fa;
-    --surface-2: #eaecf0;
-    --link: #0645ad;
-    --link-visited: #0b0080;
-    --err: #ba0000;
-  }
-  [data-theme="dark"] {
-    --bg: #101418;
-    --fg: #eaecf0;
-    --muted: #a2a9b1;
-    --rule: #54595d;
-    --border: #404244;
-    --surface: #202122;
-    --surface-2: #27292d;
-    --link: #88a3e8;
-    --link-visited: #a799cd;
-    --err: #fd7865;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--sans);
-    font-size: 15px;
-    line-height: 1.6;
-  }
-  main {
-    max-width: 740px;
-    margin: 0 auto;
-    padding: 36px 24px 72px;
-  }
-  .top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--rule);
-    padding-bottom: 0.15em;
-    margin-bottom: 0.35em;
-  }
-  h1, h2 {
-    font-family: var(--serif);
-    font-weight: 400;
-    color: var(--fg);
-    line-height: 1.3;
-    margin: 0;
-  }
-  h1 { font-size: 1.85em; }
-  h2 {
-    font-size: 1.4em;
-    margin-top: 1.6em;
-    margin-bottom: 0.5em;
-    padding-bottom: 0.12em;
-    border-bottom: 1px solid var(--rule);
-  }
-  .subtitle {
-    color: var(--muted);
-    font-size: 13px;
-    margin: 0 0 1.4em;
-  }
-  a, .link-btn {
-    color: var(--link);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    background: none;
-    border: 0;
-    padding: 0;
-    font: inherit;
-    cursor: pointer;
-  }
-  a:visited { color: var(--link-visited); }
-  .theme-toggle { font-size: 13px; color: var(--muted); text-decoration: underline; }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-    margin: 0.75em 0;
-    font-size: 14px;
-  }
-  .row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-  input[type="radio"] { accent-color: var(--fg); margin: 0; }
-  textarea {
-    width: 100%;
-    min-height: 120px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--sans);
-    font-size: 15px;
-    line-height: 1.55;
-    resize: vertical;
-  }
-  textarea:focus, input[type="number"]:focus {
-    outline: 1px solid var(--fg);
-    border-color: var(--fg);
-  }
-  input[type="number"], select {
-    padding: 3px 6px;
-    border: 1px solid var(--border);
-    border-radius: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--sans);
-    font-size: 13px;
-  }
-  input[type="number"] { width: 82px; font-family: var(--mono); }
-  .tools {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0.5em 0 1em;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .tools-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .sep { color: var(--border); }
-  details { margin: 0.4em 0 0.8em; font-size: 13px; color: var(--muted); }
-  summary { cursor: pointer; user-select: none; color: var(--link); text-decoration: underline; text-underline-offset: 2px; display: inline; }
-  .adv { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 0.6em; color: var(--fg); }
-  code {
-    font-family: var(--mono);
-    font-size: 0.88em;
-    background: var(--surface);
-    border: 1px solid var(--surface-2);
-    padding: 1px 4px;
-  }
-  button.primary {
-    background: var(--surface);
-    color: var(--fg);
-    border: 1px solid var(--rule);
-    border-radius: 0;
-    padding: 6px 16px;
-    font-family: var(--sans);
-    font-size: 14px;
-    cursor: pointer;
-  }
-  button.primary:hover:not(:disabled) { background: var(--surface-2); }
-  button.primary:disabled { opacity: 0.55; cursor: wait; }
-  #status {
-    margin: 0.7em 0;
-    font-size: 13px;
-    color: var(--muted);
-    min-height: 1.4em;
-  }
-  #status.error { color: var(--err); }
-  table.wikitable {
-    width: 100%;
-    border-collapse: collapse;
-    border: 1px solid var(--rule);
-    background: var(--surface);
-    font-size: 14px;
-    margin-top: 0.75em;
-  }
-  table.wikitable th, table.wikitable td {
-    border: 1px solid var(--rule);
-    padding: 6px 8px;
-    vertical-align: middle;
-  }
-  table.wikitable th {
-    background: var(--surface-2);
-    font-weight: 400;
-    text-align: left;
-  }
-  .mono { font-family: var(--mono); font-size: 12.5px; }
-  audio { height: 32px; width: 230px; display: block; }
-  .empty { color: var(--muted); font-size: 14px; margin: 0.5em 0; }
-</style>
-</head>
-<body>
-<main>
-  <div class="top">
-    <h1>Caramel-2</h1>
-    <button type="button" class="link-btn theme-toggle" id="themeBtn">dark</button>
-  </div>
-  <p class="subtitle">Local speech synthesis on Apple Silicon. Outputs are saved to <code>generations/</code>.</p>
+PAGE = Path(__file__).resolve().with_name("page.html")
 
-  <form id="form">
-    <div class="row">
-      <span>Voice:</span>
-      <label><input type="radio" name="voice" value="caramel-2-female" checked> caramel-2-female</label>
-      <label><input type="radio" name="voice" value="caramel-2-male"> caramel-2-male</label>
-      <span class="sep">|</span>
-      <label>Tone
-        <select id="style" name="style">
-          <option value="normal" selected>Normal</option>
-          <option value="thinking">Thinking</option>
-          <option value="happy">Happy</option>
-          <option value="excited">Excited</option>
-          <option value="serious">Serious</option>
-          <option value="shout">Shout</option>
-        </select>
-      </label>
-      <label>Seed <input type="number" id="seed" name="seed" value="697" min="0" max="4294967295"></label>
-    </div>
 
-    <textarea id="text" name="text" required placeholder="Type text to speak...">Hey, have you got a minute? I was, um, just calling to check in.</textarea>
+def _rel_path(rel: str) -> Path:
+    """A recording inside generations/, either 'name' or 'folder/name'. Nothing else is allowed."""
+    rel = re.sub(r"\.wav$", "", str(rel).replace("\\", "/").strip(), flags=re.IGNORECASE)
+    parts = rel.split("/")
+    if not 1 <= len(parts) <= 2 or not all(NAME_RE.fullmatch(p) and ".." not in p for p in parts):
+        raise ValueError(f"Can't use the file name {rel!r}. Use letters, numbers, spaces, - _ and .")
+    return OUT_DIR.joinpath(*parts[:-1], parts[-1].strip() + ".wav")
 
-    <div class="tools">
-      <div class="tools-line">
-        <span>Pauses:</span>
-        <button type="button" class="link-btn" data-insert="<p:200>">200 ms</button>
-        <button type="button" class="link-btn" data-insert="<p:500>">500 ms</button>
-        <button type="button" class="link-btn" data-insert="<p:900>">900 ms</button>
-        <span class="sep">|</span>
-        <span>Hesitations:</span>
-        <button type="button" class="link-btn" data-insert="um,">um,</button>
-        <button type="button" class="link-btn" data-insert="uh,">uh,</button>
-        <button type="button" class="link-btn" data-insert="...">...</button>
-        <button type="button" class="link-btn" data-insert="I... I">I... I</button>
-        <button type="button" class="link-btn" data-insert="a... a">a... a</button>
-        <button type="button" class="link-btn" data-insert="wait...">wait...</button>
-      </div>
-      <div class="tools-line">
-        <span>Examples:</span>
-        <button type="button" class="link-btn" data-sample="checkin">Check-in</button>
-        <button type="button" class="link-btn" data-sample="goodnews">Good news</button>
-        <button type="button" class="link-btn" data-sample="honest">Honest</button>
-        <button type="button" class="link-btn" data-sample="thinking">Thinking</button>
-        <button type="button" class="link-btn" data-sample="serious">Serious</button>
-        <button type="button" class="link-btn" data-sample="shout">Shout</button>
-      </div>
-    </div>
 
-    <details>
-      <summary>Sampling options</summary>
-      <div class="adv">
-        <label>Guidance
-          <select id="schedule" name="schedule">
-            <option value="cosine125_180" selected>Cosine 1.25 → 1.80 (default)</option>
-            <option value="cosine130_185">Cosine 1.30 → 1.85 (crisp)</option>
-            <option value="linear120_185">Linear 1.20 → 1.85</option>
-            <option value="flat125">Flat 1.25 (relaxed)</option>
-          </select>
-        </label>
-        <label>Steps
-          <select id="steps" name="steps">
-            <option value="16" selected>16 (best quality)</option>
-            <option value="10">10 (faster)</option>
-          </select>
-        </label>
-        <label>Best of
-          <select id="best_of" name="best_of">
-            <option value="4" selected>4 (auto-select cleanest)</option>
-            <option value="2">2 (balanced)</option>
-            <option value="1">1 (single seed)</option>
-          </select>
-        </label>
-      </div>
-    </details>
-
-    <div class="row">
-      <button type="submit" class="primary" id="submitBtn">Generate</button>
-      <span id="status" role="status" aria-live="polite"></span>
-    </div>
-  </form>
-
-  <h2>Generations</h2>
-  <div id="list"></div>
-</main>
-<script>
-const form = document.getElementById('form');
-const textEl = document.getElementById('text');
-const statusEl = document.getElementById('status');
-const submitBtn = document.getElementById('submitBtn');
-const listEl = document.getElementById('list');
-const themeBtn = document.getElementById('themeBtn');
-
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  themeBtn.textContent = t === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('caramel-theme', t);
-}
-setTheme(localStorage.getItem('caramel-theme') || 'light');
-themeBtn.onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-
-const SAMPLES = {
-  checkin: { style: 'normal', text: "Hey, have you got a minute? I was, um, just about to put the kettle on, and I missed hearing your voice." },
-  goodnews: { style: 'excited', text: "Wait, hold on... you got the apartment? The one with the little balcony? Oh, I'm so happy for you!" },
-  honest: { style: 'normal', text: "Do I miss you? <p:500> Yeah... I... I do. Especially on Sundays. Do you ever reach for your phone without thinking?" },
-  thinking: { style: 'thinking', text: "Okay, look, um... <p:500> let me think about that for a second. I... I think you should take the offer, honestly." },
-  serious: { style: 'serious', text: "Listen to me. <p:500> Don't rush this decision. Take tonight to sleep on it, and call me in the morning." },
-  shout: { style: 'shout', text: "Hey! Over here! <p:200> Stay right there, I'm crossing the street!" },
-};
-
-for (const btn of document.querySelectorAll('[data-insert]')) {
-  btn.onclick = () => {
-    const pos = textEl.selectionEnd;
-    const token = btn.dataset.insert;
-    const before = textEl.value.slice(0, pos);
-    const after = textEl.value.slice(pos);
-    const glue = token === '...';
-    const l = !glue && before && !/\s$/.test(before) ? ' ' : '';
-    const r = after && !/^\s/.test(after) ? ' ' : '';
-    textEl.setRangeText(l + token + r, pos, pos, 'end');
-    textEl.focus();
-  };
-}
-
-for (const btn of document.querySelectorAll('[data-sample]')) {
-  btn.onclick = () => {
-    const s = SAMPLES[btn.dataset.sample];
-    textEl.value = s.text;
-    document.getElementById('style').value = s.style;
-    textEl.focus();
-  };
-}
-
-function renderList(items, autoplayName = null) {
-  if (!items.length) {
-    listEl.innerHTML = '<p class="empty">No generations yet.</p>';
-    return;
-  }
-  const rows = items.map(it => `
-    <tr>
-      <td class="mono">${it.name}</td>
-      <td>${it.duration.toFixed(2)} s</td>
-      <td><audio controls preload="metadata" src="/generations/${encodeURIComponent(it.name)}" ${it.name === autoplayName ? 'autoplay' : ''}></audio></td>
-      <td><a href="/generations/${encodeURIComponent(it.name)}" download="${it.name}">Download</a></td>
-    </tr>`).join('');
-  listEl.innerHTML = `<table class="wikitable"><thead><tr><th>File</th><th>Length</th><th>Audio</th><th>Save</th></tr></thead><tbody>${rows}</tbody></table>`;
-}
-
-async function loadList(autoplayName = null) {
-  const res = await fetch('/api/list');
-  const data = await res.json();
-  renderList(data.items || [], autoplayName);
-}
-
-form.onsubmit = async (e) => {
-  e.preventDefault();
-  const voice = form.elements.voice.value;
-  const style = document.getElementById('style').value;
-  const schedule = document.getElementById('schedule').value;
-  const steps = Number(document.getElementById('steps').value) || 16;
-  const best_of = Number(document.getElementById('best_of').value) || 4;
-  const text = textEl.value.trim();
-  const seed = Number(document.getElementById('seed').value) || 697;
-  if (!text) return;
-  submitBtn.disabled = true;
-  statusEl.className = '';
-  statusEl.textContent = best_of > 1 ? `Generating best of ${best_of}...` : 'Generating...';
-  try {
-    const res = await fetch('/api/generate', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, voice, style, schedule, steps, seed, best_of}),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Generation failed.');
-    statusEl.textContent = `Saved ${data.name} (${data.duration.toFixed(2)} s in ${data.elapsed.toFixed(2)} s).`;
-    await loadList(data.name);
-  } catch (err) {
-    statusEl.className = 'error';
-    statusEl.textContent = err.message;
-  } finally {
-    submitBtn.disabled = false;
-  }
-};
-
-loadList();
-</script>
-</body>
-</html>
-"""
+def _unique(path: Path) -> Path:
+    if not path.exists():
+        return path
+    for n in range(2, 10000):
+        p = path.with_name(f"{path.stem}_{n}.wav")
+        if not p.exists():
+            return p
+    raise ValueError("Too many files with that name.")
 
 
 def _list_generations():
@@ -416,6 +80,22 @@ def _list_generations():
         except Exception:
             continue
     return items
+
+
+def join_wavs(files, out_path: Path, gap: float) -> float:
+    """Join recordings with a short silence between them. Returns the length in seconds."""
+    silence = np.zeros(int(SAMPLE_RATE * gap), dtype=np.float32)
+    parts = []
+    for i, f in enumerate(files):
+        audio, rate = sf.read(str(f), dtype="float32")
+        if rate != SAMPLE_RATE:
+            raise ValueError(f"{f.name} is {rate} Hz, not {SAMPLE_RATE}")
+        parts.append(audio)
+        if i < len(files) - 1 and len(silence):
+            parts.append(silence)
+    audio = np.concatenate(parts)
+    sf.write(str(out_path), audio, SAMPLE_RATE, subtype="PCM_24")
+    return len(audio) / SAMPLE_RATE
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -431,15 +111,27 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _json(self, code: int, obj):
+        self._send(code, "application/json", json.dumps(obj).encode("utf-8"))
+
+    def _run(self, fn, *args, **kwargs):
+        # One thread loads and runs the model, so requests take turns.
+        return self.server.model.submit(fn, *args, **kwargs).result()
+
     def do_GET(self):
-        if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", HTML.encode("utf-8"))
-        elif self.path == "/api/list":
-            self._send(200, "application/json", json.dumps({"items": _list_generations()}).encode("utf-8"))
-        elif self.path.startswith("/generations/"):
-            name = Path(unquote(self.path[len("/generations/"):])).name
-            f = OUT_DIR / name
-            if f.is_file() and f.suffix == ".wav":
+        path = self.path.split("?", 1)[0]
+        if path == "/":
+            self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())  # read each time, so edits show on reload
+        elif path == "/api/list":
+            self._json(200, {"items": _list_generations()})
+        elif path == "/api/info":
+            self._json(200, self.server.info)
+        elif path.startswith("/generations/"):
+            try:
+                f = _rel_path(unquote(path[len("/generations/"):]))
+            except ValueError:
+                return self.send_error(404)
+            if f.is_file():
                 self._send(200, "audio/wav", f.read_bytes())
             else:
                 self.send_error(404)
@@ -448,32 +140,117 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._from_local_page():
-            self._send(403, "application/json", b'{"error":"Use the local page."}')
-            return
-        if self.path != "/api/generate":
-            self._send(404, "application/json", b'{"error":"Not found"}')
-            return
+            return self._json(403, {"error": "Use the local page."})
+        routes = {"/api/generate": self.api_generate, "/api/join": self.api_join,
+                  "/api/delete": self.api_delete, "/api/stream": self.api_stream}
+        if self.path not in routes:
+            return self._json(404, {"error": "Not found"})
+        if self.server.engine is None and self.path in ("/api/generate", "/api/stream"):
+            return self._json(503, {"error": "The model is still loading. Try again in a moment."})
         try:
             n = int(self.headers.get("Content-Length", 0))
             if not 0 < n <= MAX_REQUEST_BYTES:
-                raise ValueError("The text is empty or too long.")
+                raise ValueError("The request is empty or too long.")
             req = json.loads(self.rfile.read(n))
-            text = str(req.get("text", "")).strip()
-            voice = req.get("voice", VOICES[0])
-            style = req.get("style", "normal")
-            schedule = req.get("schedule", "cosine125_180")
-            steps = int(req.get("steps", 16))
-            seed = int(req.get("seed", 697))
-            best_of = max(1, min(4, int(req.get("best_of", 4))))
-            path, duration, elapsed = self.server.model.submit(
-                self.server.engine.generate,
-                text, voice=voice, seed=seed, steps=steps, style=style, schedule=schedule, best_of=best_of,
-            ).result()
-            body = json.dumps({"name": path.name, "duration": duration, "elapsed": elapsed}).encode("utf-8")
-            self._send(200, "application/json", body)
+            result = routes[self.path](req)
+            if result is not None:
+                self._json(200, result)
         except Exception as exc:
             print(f"Error: {exc}", file=sys.stderr, flush=True)
-            self._send(400, "application/json", json.dumps({"error": str(exc)}).encode("utf-8"))
+            self._json(400, {"error": str(exc)})
+
+    @staticmethod
+    def _voice_style(req):
+        voice = req.get("voice", VOICES[0])
+        style = req.get("style", "normal")
+        if voice not in VOICES:
+            raise ValueError(f"Unknown voice {voice!r}")
+        if style not in STYLES:
+            raise ValueError(f"Unknown tone {style!r}")
+        return voice, style
+
+    def api_generate(self, req):
+        text = str(req.get("text", "")).strip()
+        if not text:
+            raise ValueError("There is no text to speak.")
+        voice, style = self._voice_style(req)
+        out = None
+        if req.get("output"):
+            out = _rel_path(req["output"])
+            if out.parent == OUT_DIR:
+                out = _unique(out)  # don't overwrite a recording; lines inside a folder are replaced
+        path, duration, elapsed = self._run(
+            self.server.engine.generate, text, voice=voice, style=style,
+            seed=int(req.get("seed", 697)), steps=int(req.get("steps", 16)),
+            schedule=req.get("schedule", "cosine125_180"), best_of=max(1, min(4, int(req.get("best_of", 4)))),
+            output=out,
+        )
+        return {"name": path.relative_to(OUT_DIR).as_posix(), "duration": duration, "elapsed": elapsed}
+
+    def api_join(self, req):
+        files = [_rel_path(f) for f in req.get("files", [])]
+        if not files:
+            raise ValueError("Nothing to join.")
+        missing = [f.name for f in files if not f.is_file()]
+        if missing:
+            raise ValueError(f"Missing: {', '.join(missing)}")
+        out = _rel_path(req.get("name", ""))
+        if out.parent != OUT_DIR:
+            raise ValueError("The joined recording goes straight into generations/.")
+        gap = max(0.0, min(3.0, float(req.get("gap", 0.25))))
+        duration = join_wavs(files, out, gap)
+        return {"name": out.name, "duration": duration}
+
+    def api_delete(self, req):
+        f = _rel_path(req.get("name", ""))
+        if f.parent != OUT_DIR:
+            raise ValueError("Only recordings in the list can be deleted.")
+        f.unlink(missing_ok=True)
+        folder = OUT_DIR / f.stem  # the lines of a conversation, or the pieces of a long text
+        if folder.is_dir() and all(p.suffix in (".wav", ".json") for p in folder.iterdir()):
+            shutil.rmtree(folder)
+        return {"deleted": f.name}
+
+    def api_stream(self, req):
+        text = str(req.get("text", "")).strip()
+        if not text:
+            raise ValueError("There is no text to speak.")
+        voice, style = self._voice_style(req)
+        seed = int(req.get("seed", 697))
+        out = _unique(OUT_DIR / f"live_{voice.replace('caramel-2-', '')}_{time.strftime('%Y%m%d_%H%M%S')}.wav")
+        chunks: "queue.Queue" = queue.Queue()
+
+        def work():
+            made = []
+            try:
+                for chunk in self.server.engine.stream(text, voice, style=style, seed=seed):
+                    made.append(chunk)
+                    chunks.put(chunk)
+                if made:
+                    OUT_DIR.mkdir(parents=True, exist_ok=True)
+                    sf.write(str(out), _master_audio(np.concatenate(made)), SAMPLE_RATE, subtype="PCM_24")
+                chunks.put(("done", None))
+            except Exception as exc:
+                chunks.put(("error", str(exc)))
+
+        self.server.model.submit(work)
+        item = chunks.get()
+        if isinstance(item, tuple):
+            raise ValueError(item[1] or "Nothing was generated.")
+        # No Content-Length: the audio ends when the connection closes.
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("X-Caramel-File", out.name)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            while not isinstance(item, tuple):
+                self.wfile.write(np.asarray(item, dtype="<f4").tobytes())
+                self.wfile.flush()
+                item = chunks.get()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass  # the page pressed stop; the model finishes the line and saves it
+        return None
 
     def _from_local_page(self):
         # Other websites must not be able to use the model.
@@ -484,29 +261,72 @@ class Handler(BaseHTTPRequestHandler):
                 and self.headers.get_content_type() == "application/json")
 
 
+def _device_info(engine: CaramelEngine) -> dict:
+    if engine.device.type == "cuda":
+        name = torch.cuda.get_device_name(engine.device)
+    else:
+        name = "the CPU (slow; an NVIDIA GPU is much faster)"
+    return {"device": name, "folder": str(OUT_DIR)}
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows, address reuse lets a second server share a port that is already taken
+    allow_reuse_address = sys.platform != "win32"
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return  # the page was closed or reloaded mid-answer; nothing to report
+        super().handle_error(request, client_address)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Caramel-2 local web interface.")
-    parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--port", type=int, help="Port to use (default: the first free one from 7860).")
+    parser.add_argument("--open", action="store_true", help="Open the page in the browser.")
     args = parser.parse_args()
-    try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    except OSError as exc:
-        parser.error(f"can't use port {args.port} ({exc.strerror}). Try another one with --port.")
 
-    print("Loading Caramel-2...", flush=True)
+    if not (WEIGHTS / "model.safetensors").exists():
+        parser.error(f"the model isn't in {WEIGHTS}. Run start.bat, or see README.md for the download command.")
+
+    server, last_error = None, None
+    for port in ([args.port] if args.port else range(7860, 7880)):
+        try:
+            server = Server(("127.0.0.1", port), Handler)
+            break
+        except OSError as exc:
+            last_error = exc
+    if server is None:
+        parser.error(f"can't open a port ({last_error}). Try another one with --port.")
+
+    # The page works while the model loads: it shows that it's loading and waits.
+    server.engine = None
+    server.info = {"loading": True, "folder": str(OUT_DIR)}
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    print(f"Loading Caramel-2. The page is at {url}", flush=True)
+    if args.open:
+        webbrowser.open(url)
+
     t0 = time.perf_counter()
-    # MLX arrays belong to the thread that made them, so one thread loads and runs the model.
     model = ThreadPoolExecutor(max_workers=1)
-    engine = model.submit(CaramelEngine).result()
-    print(f"Ready in {time.perf_counter() - t0:.2f}s. Open http://127.0.0.1:{args.port}", flush=True)
-
-    server.engine = engine
-    server.model = model
     try:
-        server.serve_forever()
+        engine = model.submit(CaramelEngine).result()
+    except Exception as exc:
+        server.info = {"error": f"The model didn't load: {exc}", "folder": str(OUT_DIR)}
+        raise
+    server.model = model
+    server.engine = engine
+    server.info = _device_info(engine)
+    print(f"Ready in {time.perf_counter() - t0:.1f}s on {server.info['device']}.", flush=True)
+    print("Keep this window open while you use the page. Close it (or press Ctrl+C) to stop.", flush=True)
+    try:
+        while True:
+            time.sleep(1)
     except KeyboardInterrupt:
         pass
     finally:
+        server.shutdown()
         server.server_close()
 
 

@@ -1,0 +1,9 @@
+# Two friends on the phone. One of them just got a talking AI running on an old gaming PC.
+female excited: Wait, wait... you got a voice AI running on your old gaming PC?
+male happy seed=701: Yep. <p:200> A G T X sixteen sixty. Totally offline, and, um... totally free.
+female thinking: Hmm. So no subscription, no internet, no... nothing?
+male: Nothing. <p:500> It was built for MacBooks, so I... I kind of had to port it.
+female shout: You ported it? Okay, now you're just showing off!
+male happy: A little, yeah. <p:200> But honestly? I can make it say anything.
+female serious: Anything? <p:500> Then make it say goodbye to my phone bill.
+male excited: Goodbye, phone bill!

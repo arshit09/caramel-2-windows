@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caramel-2</title>
+<style>
+  :root {
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace;
+    --radius: 14px;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #181717;
+    --fill: rgba(237, 236, 229, .065);
+    --fill-2: rgba(237, 236, 229, .11);
+    --fill-3: rgba(237, 236, 229, .17);
+    --ink: #edece5;
+    --ink-2: #c6c4bc;
+    --ink-3: #8f8c84;
+    --line: rgba(237, 236, 229, .10);
+    --accent: #f2b45c;
+    --accent-2: #f7c57c;
+    --accent-ink: #241807;
+    --mark: rgba(242, 180, 92, .24);
+    --err: #ff8f7d;
+    --ok: #86d3a6;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5efe4;
+    --fill: rgba(48, 38, 26, .055);
+    --fill-2: rgba(48, 38, 26, .095);
+    --fill-3: rgba(48, 38, 26, .15);
+    --ink: #26211b;
+    --ink-2: #4b443b;
+    --ink-3: #857c70;
+    --line: rgba(48, 38, 26, .13);
+    --accent: #c9761c;
+    --accent-2: #b4660f;
+    --accent-ink: #fffaf1;
+    --mark: rgba(214, 140, 40, .24);
+    --err: #b3261e;
+    --ok: #1d7a4a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--ink-2); text-decoration-color: var(--line); text-underline-offset: 3px; }
+  a:hover { color: var(--ink); text-decoration-color: currentColor; }
+  [hidden] { display: none !important; }
+
+  /* top bar */
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(12px); }
+  .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 17px; letter-spacing: -.01em; color: var(--ink); }
+  .brand canvas { width: 26px; height: 26px; }
+  .bar nav { display: flex; align-items: center; gap: 20px; font-size: 14px; }
+  .bar nav a, .bar nav button { color: var(--ink-2); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; }
+  .bar nav a:hover, .bar nav button:hover { color: var(--ink); }
+
+  /* hero */
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 24px 0; }
+  #field { width: 100%; max-width: 800px; aspect-ratio: 4 / 1; display: block; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; margin: 26px 0 16px; padding: 5px 13px 5px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; line-height: 18px; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+  .pill.ready .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .pill.loading .dot { background: var(--accent); animation: pulse 1.1s ease-in-out infinite; }
+  .pill.error .dot { background: var(--err); }
+  @keyframes pulse { 50% { opacity: .35; transform: scale(.75); } }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 5.2vw, 50px); line-height: 1.12; letter-spacing: -.015em; color: var(--ink-2); margin: 0; max-width: 700px; text-wrap: balance; }
+  .lede { max-width: 540px; margin: 14px 0 0; color: var(--ink-3); font-size: 16px; font-weight: 300; text-wrap: balance; }
+  mark { background: var(--mark); color: var(--ink); border-radius: 3px; padding: 0 3px; }
+
+  main { max-width: 780px; margin: 40px auto 0; padding: 0 24px 40px; }
+  .tabs { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: var(--fill); width: fit-content; margin: 0 auto 28px; }
+  .tabs button { border: 0; background: none; padding: 7px 17px; border-radius: 999px; cursor: pointer; color: var(--ink-2); font-size: 14px; transition: background .15s, color .15s; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.active { background: var(--fill-3); color: var(--ink); }
+
+  /* voices */
+  .voices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .voice { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border-radius: var(--radius); background: var(--fill); cursor: pointer; border: 1.5px solid transparent; transition: background .15s, border-color .15s; }
+  .voice:hover { background: var(--fill-2); }
+  .voice input { position: absolute; opacity: 0; pointer-events: none; }
+  .voice:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 75%, transparent); background: var(--fill-2); }
+  .voice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .voice canvas { width: 56px; height: 56px; flex: none; }
+  .voice b { display: block; font-weight: 500; font-size: 15px; }
+  .voice small { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+
+  /* form bits */
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 12px 0; font-size: 14px; color: var(--ink-2); }
+  .row label { display: inline-flex; align-items: center; gap: 8px; }
+  select, input[type=number], input[type=text] { background: var(--fill); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; color: var(--ink); font-size: 14px; }
+  select { cursor: pointer; }
+  select option { background: var(--bg); color: var(--ink); }
+  input[type=number] { width: 104px; font-family: var(--mono); font-size: 13px; }
+  input.name { width: 230px; }
+  textarea { width: 100%; min-height: 130px; resize: vertical; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--fill); color: var(--ink); font-size: 16px; line-height: 1.55; display: block; }
+  textarea::placeholder, input::placeholder { color: var(--ink-3); }
+  textarea:focus, select:focus, input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; font-size: 13px; color: var(--ink-3); }
+  .chips .label { margin-right: 3px; }
+  .chips .gap { width: 10px; }
+  .chip { border: 0; background: var(--fill); color: var(--ink-2); padding: 4px 11px; border-radius: 999px; cursor: pointer; font-size: 13px; transition: background .15s, color .15s; }
+  .chip:hover { background: var(--fill-2); color: var(--ink); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: 13px; border: 0; cursor: pointer; font-size: 15px; background: var(--fill-2); color: var(--ink); transition: background .15s, transform .1s; }
+  .btn:hover:not(:disabled) { background: var(--fill-3); }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; min-width: 180px; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-2); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .link { background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; font-size: 13px; }
+  .link:hover:not(:disabled) { color: var(--ink); text-decoration-color: currentColor; }
+  .link:disabled { opacity: .4; cursor: default; text-decoration: none; }
+  .go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; }
+  .status { font-size: 14px; color: var(--ink-3); }
+  .status.error { color: var(--err); }
+  .hint { color: var(--ink-3); font-size: 14px; margin: 0 0 16px; text-align: center; text-wrap: balance; }
+
+  details.quality { margin: 30px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-3); }
+  details.quality summary { cursor: pointer; list-style: none; display: inline-flex; gap: 8px; align-items: center; }
+  details.quality summary::-webkit-details-marker { display: none; }
+  details.quality summary::before { content: "+"; font-family: var(--mono); width: 10px; }
+  details.quality[open] summary::before { content: "\2212"; }
+  details.quality summary:hover { color: var(--ink); }
+  .adv { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; color: var(--ink-2); }
+
+  /* conversation */
+  .lines { display: flex; flex-direction: column; gap: 10px; }
+  .line { display: grid; grid-template-columns: 44px 116px minmax(0, 1fr) 236px; gap: 12px; align-items: start; padding: 12px; border-radius: var(--radius); background: var(--fill); border: 1.5px solid transparent; transition: border-color .2s; }
+  .line.busy { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+  .line .face { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 2px; }
+  .line .face canvas { width: 40px; height: 40px; }
+  .line .num { font-size: 12px; color: var(--ink-3); font-family: var(--mono); }
+  .line.done .num { color: var(--ok); }
+  .line .who { display: flex; flex-direction: column; gap: 6px; }
+  .line .who select { width: 100%; }
+  .line textarea { min-height: 72px; font-size: 15px; padding: 9px 12px; }
+  .line .take { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-3); }
+  .line .take audio { width: 100%; height: 36px; }
+  .line .pending { height: 36px; display: flex; align-items: center; }
+  .line .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .line .actions > * { white-space: nowrap; }
+  .line .actions input { width: 76px; padding: 3px 7px; font-size: 12px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  #scriptText { font-family: var(--mono); font-size: 13px; min-height: 180px; }
+
+  /* recordings */
+  h2 { font-family: var(--serif); font-weight: 400; font-size: 28px; letter-spacing: -.01em; color: var(--ink-2); margin: 56px 0 4px; }
+  .where { color: var(--ink-3); font-size: 13px; margin: 0 0 16px; }
+  .where code { font-family: var(--mono); font-size: 12px; }
+  .recs { display: flex; flex-direction: column; gap: 8px; }
+  .rec { display: grid; grid-template-columns: 40px minmax(0, 1fr) 280px auto; gap: 14px; align-items: center; padding: 10px 14px 10px 10px; border-radius: var(--radius); background: var(--fill); }
+  .rec canvas { width: 40px; height: 40px; }
+  .rec .nm { display: block; font-family: var(--mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec .dur { font-size: 12px; color: var(--ink-3); }
+  .rec audio { width: 100%; height: 36px; }
+  .rec .acts { display: flex; gap: 12px; font-size: 13px; }
+  .empty { color: var(--ink-3); text-align: center; padding: 22px; border-radius: var(--radius); background: var(--fill); }
+
+  /* tips */
+  .tips { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tips li { padding: 14px 16px; border-radius: var(--radius); background: var(--fill); color: var(--ink-2); font-size: 14px; }
+  .tips b { display: block; color: var(--ink); font-weight: 500; margin-bottom: 2px; }
+  .tips i { font-family: var(--mono); font-style: normal; font-size: 12.5px; color: var(--ink); }
+
+  footer { max-width: 780px; margin: 0 auto; padding: 30px 24px 50px; color: var(--ink-3); font-size: 13px; text-align: center; text-wrap: balance; }
+
+  @media (max-width: 720px) {
+    .voices, .tips { grid-template-columns: 1fr; }
+    .line { grid-template-columns: 44px minmax(0, 1fr); }
+    .line .face { grid-row: span 3; }
+    .rec { grid-template-columns: 40px minmax(0, 1fr); }
+    .rec audio, .rec .acts { grid-column: 2; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="brand"><canvas class="blob" data-style="0" data-seed="5" aria-hidden="true"></canvas>Caramel-2</span>
+  <nav>
+    <a href="https://github.com/naklecha/caramel-2" target="_blank" rel="noopener">Original</a>
+    <button type="button" id="themeBtn">Light</button>
+  </nav>
+</header>
+
+<div class="hero">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <span class="pill" id="pill"><span class="dot"></span><span id="device">Connecting...</span></span>
+  <h1>Caramel-2, talking on your own PC</h1>
+  <p class="lede">Two voices, six tones, and the ums, pauses and laughs of real people. <mark>Nothing leaves this computer.</mark></p>
+</div>
+
+<main>
+  <nav class="tabs" role="tablist">
+    <button type="button" data-tab="single" class="active">Say something</button>
+    <button type="button" data-tab="convo">Conversation</button>
+    <button type="button" data-tab="live">Live</button>
+    <button type="button" data-tab="tips">Tips</button>
+  </nav>
+
+  <!-- SAY SOMETHING -->
+  <section id="tab-single">
+    <div class="voices">
+      <label class="voice"><input type="radio" name="voice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" data-seed="11" aria-hidden="true"></canvas><span><b>Female</b><small>caramel-2-female</small></span></label>
+      <label class="voice"><input type="radio" name="voice" value="caramel-2-male"><canvas class="blob" data-voice="male" data-seed="23" aria-hidden="true"></canvas><span><b>Male</b><small>caramel-2-male</small></span></label>
+    </div>
+    <textarea id="text" placeholder="Type what to say...">Hey, have you got a minute? I was, um, just calling to check in.</textarea>
+    <div class="chips inserts">
+      <span class="label">Add</span>
+      <button type="button" class="chip" data-insert="<p:200>">short pause</button>
+      <button type="button" class="chip" data-insert="<p:500>">pause</button>
+      <button type="button" class="chip" data-insert="<p:900>">long pause</button>
+      <span class="gap"></span>
+      <button type="button" class="chip" data-insert="um,">um,</button>
+      <button type="button" class="chip" data-insert="uh,">uh,</button>
+      <button type="button" class="chip" data-insert="...">...</button>
+      <button type="button" class="chip" data-insert="I... I">I... I</button>
+      <button type="button" class="chip" data-insert="wait...">wait...</button>
+    </div>
+    <div class="chips">
+      <span class="label">Try</span>
+      <button type="button" class="chip" data-sample="checkin">Check-in</button>
+      <button type="button" class="chip" data-sample="goodnews">Good news</button>
+      <button type="button" class="chip" data-sample="honest">Honest</button>
+      <button type="button" class="chip" data-sample="thinking">Thinking</button>
+      <button type="button" class="chip" data-sample="serious">Serious</button>
+      <button type="button" class="chip" data-sample="shout">Shout</button>
+    </div>
+    <div class="row">
+      <label>Tone <select id="style"></select></label>
+      <label>Seed <input type="number" id="seed" value="697" min="0" max="4294967295"></label>
+      <label>File name <input type="text" class="name" id="fname" placeholder="automatic"></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="split" checked> Split long text into short pieces (fewer mistakes)</label>
+    </div>
+    <div class="go">
+      <button type="button" class="btn primary" id="sayBtn">Generate</button>
+      <span class="status" id="sayStatus" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- CONVERSATION -->
+  <section id="tab-convo" hidden>
+    <p class="hint">Two people talking, one card per line of one to three sentences. Lines you change are made again; the rest are kept.</p>
+    <div class="lines" id="lines"></div>
+    <div class="tools">
+      <button type="button" class="chip" id="addLine">+ Add line</button>
+      <button type="button" class="chip" id="scriptBtn">Edit as text</button>
+      <button type="button" class="chip" id="exampleConvo">Example</button>
+      <button type="button" class="chip" id="clearConvo">Clear</button>
+    </div>
+    <div class="chips inserts">
+      <span class="label">Add</span>
+      <button type="button" class="chip" data-insert="<p:200>">short pause</button>
+      <button type="button" class="chip" data-insert="<p:500>">pause</button>
+      <button type="button" class="chip" data-insert="<p:900>">long pause</button>
+      <span class="gap"></span>
+      <button type="button" class="chip" data-insert="um,">um,</button>
+      <button type="button" class="chip" data-insert="uh,">uh,</button>
+      <button type="button" class="chip" data-insert="...">...</button>
+      <button type="button" class="chip" data-insert="I... I">I... I</button>
+    </div>
+    <div id="scriptBox" hidden>
+      <p class="hint" style="text-align:left">One spoken line per row: the voice, an optional tone and seed, a colon, then the words. Paste a script here or copy it out. Rows starting with # are skipped.</p>
+      <textarea id="scriptText" spellcheck="false"></textarea>
+      <div class="go">
+        <button type="button" class="btn" id="scriptApply">Use this script</button>
+        <button type="button" class="link" id="scriptCancel">Cancel</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Name <input type="text" class="name" id="cname" placeholder="automatic"></label>
+      <label>Gap between lines <input type="number" id="gap" value="0.25" min="0" max="3" step="0.05"> s</label>
+    </div>
+    <div class="go">
+      <button type="button" class="btn primary" id="convoBtn">Generate conversation</button>
+      <span class="status" id="convoStatus" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- LIVE -->
+  <section id="tab-live" hidden>
+    <p class="hint">Starts talking about half a second after you press Speak, while the rest is still being made. It makes one quick take, so it is a little rougher. The recording is saved when it finishes.</p>
+    <div class="voices">
+      <label class="voice"><input type="radio" name="lvoice" value="caramel-2-female" checked><canvas class="blob" data-voice="female" data-seed="11" aria-hidden="true"></canvas><span><b>Female</b><small>caramel-2-female</small></span></label>
+      <label class="voice"><input type="radio" name="lvoice" value="caramel-2-male"><canvas class="blob" data-voice="male" data-seed="23" aria-hidden="true"></canvas><span><b>Male</b><small>caramel-2-male</small></span></label>
+    </div>
+    <textarea id="ltext" placeholder="Type what to say...">Okay, I'm speaking live now. <p:200> You should hear me almost right away.</textarea>
+    <div class="chips inserts">
+      <span class="label">Add</span>
+      <button type="button" class="chip" data-insert="<p:200>">short pause</button>
+      <button type="button" class="chip" data-insert="<p:500>">pause</button>
+      <button type="button" class="chip" data-insert="um,">um,</button>
+      <button type="button" class="chip" data-insert="...">...</button>
+    </div>
+    <div class="row">
+      <label>Tone <select id="lstyle"></select></label>
+      <label>Seed <input type="number" id="lseed" value="697" min="0" max="4294967295"></label>
+    </div>
+    <div class="go">
+      <button type="button" class="btn primary" id="liveBtn">Speak</button>
+      <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+      <span class="status" id="liveStatus" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- TIPS -->
+  <section id="tab-tips" hidden>
+    <ul class="tips">
+      <li><b>Keep lines short</b>One to three sentences per line. Long text causes most of the mistakes, so Say something splits it for you.</li>
+      <li><b>Write numbers as words</b>Like <i>seven thirty</i>, not <i>7:30</i>. Spell letters with spaces: <i>G T X sixteen sixty</i>. Listen back to codes and phone numbers.</li>
+      <li><b>Hesitations and stutters</b>Type them the way people say them: <i>um,</i> <i>uh,</i> <i>I... I think so</i>.</li>
+      <li><b>Pauses</b><i>&lt;p:200&gt;</i> <i>&lt;p:500&gt;</i> <i>&lt;p:900&gt;</i> are hints, not timers, so the length varies.</li>
+      <li><b>Laughs and breaths</b>There is no tag for them. They come when the line calls for one.</li>
+      <li><b>Didn't like a take?</b>Change the seed, or press <i>new take</i> on a conversation line.</li>
+      <li><b>Faster or better</b>Under Quality options, one take is about twice as fast; four takes and keep the cleanest is the default.</li>
+      <li><b>English only</b>Everything runs on this computer, offline. Recordings are 48 kHz WAV files.</li>
+    </ul>
+  </section>
+
+  <details class="quality" id="quality">
+    <summary>Quality options</summary>
+    <div class="adv">
+      <label>Takes per line
+        <select id="best_of">
+          <option value="4" selected>4, keep the cleanest</option>
+          <option value="2">2</option>
+          <option value="1">1, about twice as fast</option>
+        </select>
+      </label>
+      <label>Steps
+        <select id="steps">
+          <option value="16" selected>16, best quality</option>
+          <option value="10">10, faster</option>
+        </select>
+      </label>
+      <label>Guidance
+        <select id="schedule">
+          <option value="cosine125_180" selected>Cosine 1.25 to 1.80 (default)</option>
+          <option value="cosine130_185">Cosine 1.30 to 1.85 (crisp)</option>
+          <option value="linear120_185">Linear 1.20 to 1.85</option>
+          <option value="flat125">Flat 1.25 (relaxed)</option>
+        </select>
+      </label>
+    </div>
+  </details>
+
+  <h2>Recordings</h2>
+  <p class="where" id="where"></p>
+  <div id="list" class="recs"></div>
+</main>
+
+<footer>
+  Caramel-2 is made by <a href="https://cloudy.so" target="_blank" rel="noopener">Cloudy</a> and released under the Apache License 2.0.
+  This Windows edition is an unofficial port, not made by Cloudy.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const TONES = ['normal', 'thinking', 'happy', 'excited', 'serious', 'shout'];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const pad2 = n => String(n).padStart(2, '0');
+const short = v => v.replace('caramel-2-', '');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function stamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+}
+function safeName(s, fallback) {
+  s = (s || '').trim().replace(/\.wav$/i, '').replace(/[^A-Za-z0-9 _.-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 60);
+  return s || fallback;
+}
+function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function voiceOf(name) { return /female/i.test(name) ? 'female' : /male/i.test(name) ? 'male' : ''; }
+function setStatus(el, msg, error = false) { el.className = 'status' + (error ? ' error' : ''); el.textContent = msg; }
+async function api(path, body) {
+  const res = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+  return data;
+}
+function quality() { return {best_of: +$('best_of').value, steps: +$('steps').value, schedule: $('schedule').value}; }
+let busyCount = 0;
+function busy(on) { busyCount = Math.max(0, busyCount + (on ? 1 : -1)); }
+
+// =====================================================================
+// Blobs: drawn in code, each a wobbly outline filled with a pattern.
+// They wobble near the pointer, breathe while a line is being made,
+// and move with the voice while audio plays.
+// =====================================================================
+const TAU = Math.PI * 2;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = {
+  pink: '#f4b9c7', cream: '#f3e7cf', butter: '#f4c95d', orange: '#ec8150', coral: '#e2584d', red: '#b5313d',
+  teal: '#2c9c8c', mint: '#a9e4d2', green: '#18594a', navy: '#1f3a6d', blue: '#4180d0', purple: '#6b4ab3',
+  lilac: '#c9b6f1', plum: '#5b2747', sky: '#9fd2ef', ink: '#1d1a19',
+};
+const STYLES = [
+  ['rays', 'pink', 'coral', 'plum'], ['wheel', 'cream', 'navy', 'navy'], ['rings', 'butter', 'orange', 'coral'],
+  ['weave', 'purple', 'mint', 'teal'], ['checker', 'teal', 'mint', 'green'], ['target', 'lilac', 'purple', 'butter'],
+  ['waves', 'coral', 'butter', 'pink'], ['arcs', 'cream', 'blue', 'coral'], ['dots', 'green', 'cream', 'butter'],
+  ['petals', 'cream', 'red', 'plum'], ['spiral', 'navy', 'sky', 'cream'], ['rays', 'butter', 'purple', 'cream'],
+  ['waves', 'sky', 'green', 'cream'], ['dots', 'pink', 'red', 'purple'], ['petals', 'orange', 'green', 'butter'],
+  ['rings', 'cream', 'red', 'navy'], ['checker', 'butter', 'coral', 'plum'], ['arcs', 'navy', 'butter', 'pink'],
+  ['spiral', 'mint', 'purple', 'green'], ['weave', 'cream', 'orange', 'teal'], ['target', 'blue', 'cream', 'butter'],
+  ['wheel', 'coral', 'cream', 'butter'], ['dots', 'navy', 'sky', 'pink'], ['rays', 'teal', 'butter', 'cream'],
+];
+const VOICE_STYLE = {female: ['rays', 'pink', 'coral', 'plum'], male: ['dots', 'green', 'cream', 'butter']};
+
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function makeBlob(seed, style) {
+  const r = mulberry32(seed * 7919 + 17);
+  const harm = [2, 3, 4, 5, 7].map(k => ({k, a: (0.03 + r() * 0.05) / Math.sqrt(k - 1), p: r() * TAU, w: (0.25 + r() * 0.5) * (r() < 0.5 ? -1 : 1)}));
+  const dots = Array.from({length: 54}, () => {
+    const a = r() * TAU, d = Math.sqrt(r()) * 1.08;
+    return [Math.cos(a) * d, Math.sin(a) * d, 0.035 + r() * 0.06, r() < 0.62 ? 0 : 1, r() * TAU];
+  });
+  return {style, harm, dots, spin: (r() - 0.5) * 0.22, tilt: r() * TAU, wob: 0, energy: 0, n: 8 + Math.floor(r() * 8)};
+}
+
+function blobPath(ctx, b, R, t, wob) {
+  const N = 72, pts = [];
+  for (let i = 0; i < N; i++) {
+    const th = i / N * TAU;
+    let s = 1;
+    for (const h of b.harm) s += h.a * (1 + wob) * Math.sin(h.k * th + h.p + h.w * t * (1 + wob * 0.6));
+    pts.push([Math.cos(th) * R * s, Math.sin(th) * R * s]);
+  }
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  ctx.beginPath();
+  const m0 = mid(pts[0], pts[1]);
+  ctx.moveTo(m0[0], m0[1]);
+  for (let i = 1; i <= N; i++) {
+    const p = pts[i % N], m = mid(p, pts[(i + 1) % N]);
+    ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+  }
+  ctx.closePath();
+}
+
+const circle = (ctx, x, y, r, color) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); ctx.fillStyle = color; ctx.fill(); };
+const PATTERNS = {
+  rays(ctx, R, t, b, a, c, base) {
+    const n = 18 + (b.n % 6);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const th = i / n * TAU, len = R * (0.72 + 0.16 * Math.sin(t * 1.3 + i * 1.7));
+      ctx.strokeStyle = i % 3 === 0 ? c : a;
+      ctx.lineWidth = R * (i % 2 ? 0.05 : 0.075);
+      ctx.beginPath(); ctx.moveTo(Math.cos(th) * R * 0.2, Math.sin(th) * R * 0.2); ctx.lineTo(Math.cos(th) * len, Math.sin(th) * len); ctx.stroke();
+    }
+    circle(ctx, 0, 0, R * 0.13, c);
+  },
+  wheel(ctx, R, t, b, a, c, base) {
+    const n = 10;
+    ctx.fillStyle = a;
+    for (let i = 0; i < n; i += 2) {
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.4, i / n * TAU + t * 0.2, (i + 1) / n * TAU + t * 0.2); ctx.closePath(); ctx.fill();
+    }
+    circle(ctx, 0, 0, R * 0.22, base);
+    circle(ctx, 0, 0, R * 0.1, c);
+  },
+  rings(ctx, R, t, b, a, c, base) {
+    const cols = [a, base, c, base];
+    for (let k = 0; k < 9; k++) {
+      const rr = R * (1.25 - k * 0.15) * (1 + 0.025 * Math.sin(t * 1.4 - k));
+      if (rr <= 0) break;
+      circle(ctx, R * 0.04 * Math.sin(t * 0.7), 0, rr, cols[k % 4]);
+    }
+  },
+  weave(ctx, R, t, b, a, c, base) {
+    ctx.lineWidth = R * 0.17;
+    for (const [rot, col] of [[0.6, a], [-0.6, c]]) {
+      ctx.save(); ctx.rotate(rot); ctx.strokeStyle = col;
+      for (let i = -4; i <= 4; i++) {
+        const y = (i + 0.5 * Math.sin(t * 0.6)) * R * 0.34;
+        ctx.beginPath(); ctx.moveTo(-R * 1.5, y); ctx.lineTo(R * 1.5, y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  },
+  checker(ctx, R, t, b, a, c, base) {
+    const s = R * 0.27;
+    for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
+      const x = i * s + Math.sin(j * 0.9 + t) * s * 0.18, y = j * s + Math.sin(i * 0.9 + t * 0.8) * s * 0.18;
+      ctx.fillStyle = (i + j) & 1 ? a : c;
+      ctx.fillRect(x, y, s * 0.94, s * 0.94);
+    }
+  },
+  target(ctx, R, t, b, a, c, base) {
+    circle(ctx, 0, 0, R * 0.8, a);
+    circle(ctx, 0, 0, R * 0.56, base);
+    circle(ctx, 0, 0, R * 0.32, c);
+    circle(ctx, 0, 0, R * 0.12, a);
+    ctx.setLineDash([R * 0.12, R * 0.1]); ctx.lineDashOffset = -t * R * 0.2;
+    ctx.strokeStyle = c; ctx.lineWidth = R * 0.07;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.68, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  },
+  waves(ctx, R, t, b, a, c, base) {
+    const cols = [a, c, base, a, c, base, a];
+    for (let i = 0; i < 7; i++) {
+      const y0 = -R * 1.05 + i * R * 0.36;
+      ctx.beginPath(); ctx.moveTo(-R * 1.4, R * 1.4);
+      for (let x = -R * 1.4; x <= R * 1.4; x += R * 0.1) ctx.lineTo(x, y0 + Math.sin(x / R * 2.6 + t * 0.9 + i * 1.1) * R * 0.09);
+      ctx.lineTo(R * 1.4, R * 1.4); ctx.closePath(); ctx.fillStyle = cols[i]; ctx.fill();
+    }
+  },
+  arcs(ctx, R, t, b, a, c, base) {
+    ctx.lineCap = 'round'; ctx.lineWidth = R * 0.1;
+    for (let k = 1; k <= 5; k++) {
+      const st = t * 0.35 * (k % 2 ? 1 : -1) + k * 1.3;
+      ctx.strokeStyle = k % 2 ? a : c;
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.17 * k, st, st + TAU * 0.72); ctx.stroke();
+    }
+  },
+  dots(ctx, R, t, b, a, c, base) {
+    for (const [x, y, s, k, ph] of b.dots) circle(ctx, x * R, y * R, s * R * (1 + 0.18 * Math.sin(t * 2 + ph)), k ? c : a);
+  },
+  petals(ctx, R, t, b, a, c, base) {
+    const n = 6 + (b.n % 4);
+    ctx.fillStyle = a;
+    for (let i = 0; i < n; i++) {
+      ctx.save(); ctx.rotate(i / n * TAU + t * 0.15);
+      ctx.beginPath(); ctx.ellipse(0, -R * 0.48, R * 0.15, R * (0.36 + 0.04 * Math.sin(t * 1.5 + i)), 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    circle(ctx, 0, 0, R * 0.2, c);
+    for (let i = 0; i < n; i++) circle(ctx, Math.cos(i / n * TAU) * R * 0.11, Math.sin(i / n * TAU) * R * 0.11, R * 0.035, base);
+  },
+  spiral(ctx, R, t, b, a, c, base) {
+    ctx.lineCap = 'round'; ctx.lineWidth = R * 0.09;
+    for (const [off, col] of [[0, a], [Math.PI, c]]) {
+      ctx.strokeStyle = col; ctx.beginPath();
+      for (let th = 0; th < TAU * 3.2; th += 0.12) {
+        const rr = R * 0.055 * th, ang = th + off + t * 0.5;
+        th === 0 ? ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr) : ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+      }
+      ctx.stroke();
+    }
+  },
+};
+
+function drawBlob(ctx, b, cx, cy, R, t, wob) {
+  const [kind, base, a, c] = b.style;
+  ctx.save();
+  ctx.translate(cx, cy);
+  blobPath(ctx, b, R, t, wob);
+  ctx.fillStyle = C[base];
+  ctx.fill();
+  ctx.clip();
+  ctx.rotate(b.tilt + b.spin * t);
+  PATTERNS[kind](ctx, R, t, b, C[a], C[c], C[base]);
+  ctx.restore();
+}
+
+function fit(cv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return null;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return [w, h];
+}
+
+// ---- audio: one context; everything that plays goes through an analyser ----
+let actx = null, analyser = null, abuf = null, level = 0;
+const levels = new Float32Array(90);
+let speaking = null;  // {voice, el}
+const hooked = new WeakSet();
+function audioCtx() {
+  if (!actx) {
+    actx = new AudioContext({sampleRate: 48000});
+    analyser = actx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.connect(actx.destination);
+    abuf = new Float32Array(analyser.fftSize);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+document.addEventListener('play', e => {
+  const el = e.target;
+  if (!(el instanceof HTMLMediaElement)) return;
+  for (const o of document.querySelectorAll('audio')) if (o !== el && !o.paused) o.pause();
+  try {
+    audioCtx();
+    if (!hooked.has(el)) { hooked.add(el); actx.createMediaElementSource(el).connect(analyser); }
+  } catch (err) { console.warn(err); }
+  speaking = {voice: el.dataset.voice || '', el};
+}, true);
+for (const ev of ['pause', 'ended']) document.addEventListener(ev, e => { if (speaking && speaking.el === e.target) speaking = null; }, true);
+
+// ---- the field of blobs at the top ----
+const field = $('field');
+const COLS = 8, ROWS = 2;
+const fieldBlobs = Array.from({length: COLS * ROWS}, (_, i) => makeBlob(i + 1, STYLES[i % STYLES.length]));
+let pointer = null;
+window.addEventListener('pointermove', e => { const r = field.getBoundingClientRect(); pointer = [e.clientX - r.left, e.clientY - r.top]; });
+document.addEventListener('pointerleave', () => { pointer = null; });
+
+const small = new WeakMap();
+function smallBlob(cv) {
+  let b = small.get(cv);
+  if (!b) {
+    const seed = cv.dataset.seed ? +cv.dataset.seed : hash(cv.dataset.key || cv.dataset.voice || 'x') % 997;
+    const style = VOICE_STYLE[cv.dataset.voice] || STYLES[(cv.dataset.style ? +cv.dataset.style : seed) % STYLES.length];
+    b = makeBlob(seed, style);
+    small.set(cv, b);
+  }
+  return b;
+}
+
+let lastT = 0;
+function frame(now) {
+  const t = reduceMotion ? 0 : now / 1000;
+  // loudness of whatever is playing
+  let target = 0;
+  if (analyser && speaking) {
+    analyser.getFloatTimeDomainData(abuf);
+    let s = 0;
+    for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
+    target = Math.min(1, Math.sqrt(s / abuf.length) * 5);
+  }
+  level += (target - level) * (target > level ? 0.45 : 0.1);
+  levels.copyWithin(1, 0); levels[0] = level;
+  const thinking = busyCount > 0 ? 0.55 + 0.35 * Math.sin(t * 2.2) : 0;
+
+  // the field
+  const size = fit(field);
+  if (size) {
+    const [w, h] = size, ctx = field.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    const cw = w / COLS, ch = h / ROWS, R = Math.min(cw, ch) * 0.39, dpr = w / field.clientWidth;
+    fieldBlobs.forEach((b, i) => {
+      const col = i % COLS, row = Math.floor(i / COLS);
+      const cx = (col + 0.5) * cw, cy = (row + 0.5) * ch;
+      let want = 0;
+      if (pointer && !reduceMotion) {
+        const d = Math.hypot(pointer[0] * dpr - cx, pointer[1] * dpr - cy) / cw;
+        want = Math.max(0, 1.6 - d) * 1.6;
+      }
+      const lv = levels[Math.min(levels.length - 1, (col + row * 2) * 4)];  // a ripple across the field
+      want += lv * 5 + thinking * (0.5 + 0.5 * Math.sin(t * 3 - col * 0.7 - row));
+      b.wob += (want - b.wob) * 0.08;
+      drawBlob(ctx, b, cx, cy, R * (1 + lv * 0.08), t + i * 0.37, reduceMotion ? 0 : b.wob);
+    });
+  }
+
+  // avatars and thumbnails
+  for (const cv of document.querySelectorAll('canvas.blob')) {
+    if (!cv.offsetParent) continue;
+    const s = fit(cv);
+    if (!s) continue;
+    const b = smallBlob(cv), ctx = cv.getContext('2d');
+    const [w, h] = s;
+    const card = cv.closest('label, .line, .rec');
+    let want = card && card.matches(':hover') ? 1.4 : 0.15;
+    if (speaking) {
+      const mine = cv.dataset.voice && cv.dataset.voice === speaking.voice;
+      const sameRow = card && speaking.el && card.contains(speaking.el);
+      if (mine || sameRow) want += level * 6;
+    }
+    if (cv.dataset.voice && liveVoice === cv.dataset.voice && busyCount) want += thinking;
+    b.wob += (want - b.wob) * 0.12;
+    ctx.clearRect(0, 0, w, h);
+    drawBlob(ctx, b, w / 2, h / 2, Math.min(w, h) * 0.42, t, reduceMotion ? 0 : b.wob);
+  }
+  if (reduceMotion) setTimeout(() => requestAnimationFrame(frame), 400);
+  else requestAnimationFrame(frame);
+}
+let liveVoice = '';
+requestAnimationFrame(frame);
+
+// =====================================================================
+// The page
+// =====================================================================
+
+// theme
+const themeBtn = $('themeBtn');
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === 'dark' ? 'Light' : 'Dark';
+  localStorage.setItem('caramel-theme-v2', t);
+}
+setTheme(localStorage.getItem('caramel-theme-v2') || 'dark');
+themeBtn.onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+// tabs
+for (const b of document.querySelectorAll('.tabs button')) {
+  b.onclick = () => {
+    for (const o of document.querySelectorAll('.tabs button')) o.classList.toggle('active', o === b);
+    for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'tab-' + b.dataset.tab;
+    $('quality').hidden = b.dataset.tab === 'live' || b.dataset.tab === 'tips';
+    localStorage.setItem('caramel-tab', b.dataset.tab);
+  };
+}
+const toneOptions = TONES.map(t => `<option value="${t}">${cap(t)}</option>`).join('');
+$('style').innerHTML = toneOptions;
+$('lstyle').innerHTML = toneOptions;
+
+// pauses and hesitations go into whichever text box was used last on the visible tab
+let lastField = {single: $('text'), convo: null, live: $('ltext')};
+document.addEventListener('focusin', e => {
+  if (!e.target.matches('textarea') || e.target.id === 'scriptText') return;
+  const sec = e.target.closest('section');
+  if (sec) lastField[sec.id.replace('tab-', '')] = e.target;
+});
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-insert]');
+  if (!btn) return;
+  const tab = btn.closest('section').id.replace('tab-', '');
+  const el = lastField[tab] || btn.closest('section').querySelector('textarea');
+  if (!el) return;
+  const pos = el.selectionEnd ?? el.value.length;
+  const token = btn.dataset.insert;
+  const before = el.value.slice(0, pos), after = el.value.slice(pos);
+  const l = token !== '...' && before && !/\s$/.test(before) ? ' ' : '';
+  const r = after && !/^\s/.test(after) ? ' ' : '';
+  el.setRangeText(l + token + r, pos, pos, 'end');
+  el.dispatchEvent(new Event('input'));
+  el.focus();
+});
+
+// ---------- recordings ----------
+async function loadList(autoplay = null) {
+  const data = await fetch('/api/list').then(r => r.json());
+  const items = data.items || [];
+  if (!items.length) { $('list').innerHTML = '<p class="empty">Nothing here yet. Make something above.</p>'; return; }
+  $('list').innerHTML = items.map(it => {
+    const v = voiceOf(it.name), url = '/generations/' + encodeURIComponent(it.name);
+    return `
+    <div class="rec">
+      <canvas class="blob" data-voice="${v}" data-key="${esc(it.name)}" aria-hidden="true"></canvas>
+      <div><span class="nm" title="${esc(it.name)}">${esc(it.name)}</span><span class="dur">${it.duration.toFixed(1)} s</span></div>
+      <audio controls preload="metadata" data-voice="${v}" src="${url}" ${it.name === autoplay ? 'autoplay' : ''}></audio>
+      <div class="acts"><a href="${url}" download="${esc(it.name)}">Download</a><button type="button" class="link" data-del="${esc(it.name)}">Delete</button></div>
+    </div>`;
+  }).join('');
+  for (const b of $('list').querySelectorAll('[data-del]')) {
+    b.onclick = async () => {
+      if (!confirm(`Delete ${b.dataset.del}?`)) return;
+      try { await api('/api/delete', {name: b.dataset.del}); } catch (err) { alert(err.message); }
+      loadList();
+    };
+  }
+}
+
+// ---------- say something ----------
+const SAMPLES = {
+  checkin: { style: 'normal', text: "Hey, have you got a minute? I was, um, just about to put the kettle on, and I missed hearing your voice." },
+  goodnews: { style: 'excited', text: "Wait, hold on... you got the apartment? The one with the little balcony? Oh, I'm so happy for you!" },
+  honest: { style: 'normal', text: "Do I miss you? <p:500> Yeah... I... I do. Especially on Sundays. Do you ever reach for your phone without thinking?" },
+  thinking: { style: 'thinking', text: "Okay, look, um... <p:500> let me think about that for a second. I... I think you should take the offer, honestly." },
+  serious: { style: 'serious', text: "Listen to me. <p:500> Don't rush this decision. Take tonight to sleep on it, and call me in the morning." },
+  shout: { style: 'shout', text: "Hey! Over here! <p:200> Stay right there, I'm crossing the street!" },
+};
+for (const btn of document.querySelectorAll('[data-sample]')) {
+  btn.onclick = () => { const s = SAMPLES[btn.dataset.sample]; $('text').value = s.text; $('style').value = s.style; $('text').focus(); };
+}
+
+// One to three sentences per piece. "..." is a hesitation, not the end of a sentence.
+function splitText(text) {
+  text = text.replace(/\s+/g, ' ').trim();
+  const sentences = text.split(/(?<=(?<!\.)[.!?]["')\]]?)\s+(?=\S)/);
+  const pieces = [];
+  let cur = [], words = 0;
+  for (const s of sentences) {
+    const n = s.split(' ').length;
+    if (cur.length && (cur.length >= 3 || words + n > 28)) { pieces.push(cur.join(' ')); cur = []; words = 0; }
+    cur.push(s); words += n;
+  }
+  if (cur.length) pieces.push(cur.join(' '));
+  return pieces;
+}
+
+$('sayBtn').onclick = async () => {
+  const text = $('text').value.trim();
+  if (!text) return;
+  const voice = document.querySelector('input[name="voice"]:checked').value;
+  const style = $('style').value;
+  const seed = Number($('seed').value) || 0;
+  const name = safeName($('fname').value, `${short(voice)}_${stamp()}`);
+  const pieces = $('split').checked ? splitText(text) : [text];
+  const btn = $('sayBtn'), st = $('sayStatus');
+  btn.disabled = true; busy(true); liveVoice = short(voice);
+  const t0 = performance.now();
+  try {
+    let result;
+    if (pieces.length === 1) {
+      setStatus(st, quality().best_of > 1 ? `Making ${quality().best_of} takes and keeping the cleanest...` : 'Making it...');
+      result = await api('/api/generate', {text, voice, style, seed, ...quality(), output: name});
+    } else {
+      const files = [];
+      for (let i = 0; i < pieces.length; i++) {
+        setStatus(st, `Making piece ${i + 1} of ${pieces.length}...`);
+        const r = await api('/api/generate', {text: pieces[i], voice, style, seed, ...quality(), output: `${name}/${pad2(i + 1)}`});
+        files.push(r.name);
+      }
+      setStatus(st, 'Joining the pieces...');
+      result = await api('/api/join', {files, gap: 0.12, name});
+    }
+    const secs = (performance.now() - t0) / 1000;
+    setStatus(st, `Saved ${result.name}: ${result.duration.toFixed(1)} s of audio, made in ${secs.toFixed(1)} s.`);
+    await loadList(result.name);
+  } catch (err) {
+    setStatus(st, err.message, true);
+  } finally {
+    btn.disabled = false; busy(false); liveVoice = '';
+  }
+};
+
+// ---------- conversation ----------
+let convo = JSON.parse(localStorage.getItem('caramel-convo') || 'null') || {name: '', lines: []};
+const EXAMPLE = [
+  {who: 'female', tone: 'excited', text: 'Wait, hold on... you actually got the apartment?'},
+  {who: 'male', tone: 'happy', text: "I did. <p:500> I, um... I still can't believe it."},
+  {who: 'female', tone: 'thinking', text: 'The one with the little balcony? With the, uh, the weird blue door?'},
+  {who: 'male', tone: 'normal', text: 'That one. <p:200> Come over this weekend, I will make dinner.'},
+  {who: 'female', tone: 'shout', text: 'I am bringing the cake!'},
+];
+function saveConvo() { localStorage.setItem('caramel-convo', JSON.stringify(convo)); }
+function newLine(who, tone = 'normal', text = '', seed = null) { return {who, tone, text, seed, file: null, made: null}; }
+function lineKey(l) { return JSON.stringify([l.who, l.tone, l.text.trim(), l.seed]); }
+const isFresh = l => !!l.file && l.made === lineKey(l);
+if (!convo.lines.length) convo.lines = EXAMPLE.map(l => newLine(l.who, l.tone, l.text));
+
+function renderLines(busyLine = -1) {
+  const box = $('lines');
+  box.innerHTML = convo.lines.map((l, i) => {
+    const fresh = isFresh(l);
+    return `
+    <div class="line ${fresh ? 'done' : ''} ${i === busyLine ? 'busy' : ''}" data-i="${i}">
+      <div class="face"><canvas class="blob" data-voice="${l.who}" data-seed="${(l.who === 'male' ? 23 : 11) + i * 2}" aria-hidden="true"></canvas><span class="num">${pad2(i + 1)}</span></div>
+      <div class="who">
+        <select data-k="who" aria-label="Voice"><option value="female" ${l.who === 'female' ? 'selected' : ''}>Female</option><option value="male" ${l.who === 'male' ? 'selected' : ''}>Male</option></select>
+        <select data-k="tone" aria-label="Tone">${TONES.map(t => `<option value="${t}" ${l.tone === t ? 'selected' : ''}>${cap(t)}</option>`).join('')}</select>
+      </div>
+      <textarea data-k="text" placeholder="What they say..." aria-label="Line ${i + 1}">${esc(l.text)}</textarea>
+      <div class="take">
+        ${fresh ? `<audio controls preload="none" data-voice="${l.who}" src="/generations/${encodeURIComponent(l.file)}?v=${l.seed}"></audio>` : `<span class="pending">${i === busyLine ? 'making it...' : 'not made yet'}</span>`}
+        <div class="actions">
+          <span>seed <input type="number" data-k="seed" value="${l.seed ?? ''}" placeholder="697" aria-label="Seed"></span>
+          <button type="button" class="link" data-act="redo" ${fresh ? '' : 'disabled'}>new take</button>
+          <button type="button" class="link" data-act="up" ${i ? '' : 'disabled'}>up</button>
+          <button type="button" class="link" data-act="del">remove</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  for (const row of box.querySelectorAll('.line')) {
+    const i = +row.dataset.i;
+    for (const el of row.querySelectorAll('[data-k]')) {
+      const k = el.dataset.k;
+      el.oninput = () => {
+        convo.lines[i][k] = k === 'seed' ? (el.value === '' ? null : Number(el.value)) : el.value;
+        saveConvo();
+        row.classList.toggle('done', isFresh(convo.lines[i]));
+      };
+      // Text keeps its focus while typing; voice, tone and seed redraw the row
+      if (k !== 'text') el.onchange = () => { el.oninput(); renderLines(); };
+    }
+    for (const b of row.querySelectorAll('[data-act]')) {
+      b.onclick = () => {
+        const act = b.dataset.act;
+        if (act === 'del') convo.lines.splice(i, 1);
+        if (act === 'up') convo.lines.splice(i - 1, 0, convo.lines.splice(i, 1)[0]);
+        if (act === 'redo') { convo.lines[i].seed = (convo.lines[i].seed ?? 697) + quality().best_of; saveConvo(); return makeConvo([i]); }
+        saveConvo();
+        renderLines();
+      };
+    }
+  }
+}
+renderLines();
+
+$('cname').value = convo.name || '';
+$('cname').oninput = () => { convo.name = $('cname').value; saveConvo(); };
+$('addLine').onclick = () => {
+  const last = convo.lines[convo.lines.length - 1];
+  convo.lines.push(newLine(last && last.who === 'female' ? 'male' : 'female'));
+  saveConvo(); renderLines();
+  const areas = $('lines').querySelectorAll('textarea'); areas[areas.length - 1].focus();
+};
+$('clearConvo').onclick = () => { if (confirm('Clear all lines?')) { convo = {name: '', lines: [newLine('female')]}; $('cname').value = ''; saveConvo(); renderLines(); } };
+$('exampleConvo').onclick = () => { convo.lines = EXAMPLE.map(l => newLine(l.who, l.tone, l.text)); saveConvo(); renderLines(); };
+
+// The same script format as dialogue.py, so a script works in both
+$('scriptBtn').onclick = () => {
+  $('scriptText').value = convo.lines.map(l =>
+    `${l.who}${l.tone !== 'normal' ? ' ' + l.tone : ''}${l.seed != null ? ' seed=' + l.seed : ''}: ${l.text.trim()}`).join('\n');
+  $('scriptBox').hidden = false;
+  $('scriptText').focus();
+};
+$('scriptCancel').onclick = () => { $('scriptBox').hidden = true; };
+$('scriptApply').onclick = () => {
+  const lines = [];
+  for (const row of $('scriptText').value.split(/\r?\n/)) {
+    if (!row.trim() || row.trim().startsWith('#')) continue;
+    const m = row.match(/^\s*([^:]+?)\s*:\s*(.+?)\s*$/);
+    if (!m) { alert(`Can't read this row (it needs a colon after the voice):\n${row}`); return; }
+    const words = m[1].toLowerCase().split(/\s+/);
+    const who = words[0].replace('caramel-2-', '');
+    if (who !== 'female' && who !== 'male') { alert(`Unknown voice "${words[0]}" (use female or male):\n${row}`); return; }
+    let tone = 'normal', seed = null;
+    for (const w of words.slice(1)) {
+      if (TONES.includes(w)) tone = w;
+      else if (/^seed=\d+$/.test(w)) seed = Number(w.slice(5));
+      else { alert(`Unknown word "${w}" before the colon (use a tone or seed=N):\n${row}`); return; }
+    }
+    const old = convo.lines.find(l => l.file && l.who === who && l.tone === tone && l.text.trim() === m[2] && (seed == null || l.seed === seed));
+    lines.push(old ? old : newLine(who, tone, m[2], seed));  // keep takes of lines that didn't change
+  }
+  if (!lines.length) { alert('There are no lines in the script.'); return; }
+  convo.lines = lines; saveConvo(); renderLines();
+  $('scriptBox').hidden = true;
+};
+
+let convoBusy = false;
+async function makeConvo(only = null) {
+  if (convoBusy) return;
+  const lines = convo.lines;
+  if (!lines.length || lines.some(l => !l.text.trim())) { setStatus($('convoStatus'), 'Every line needs some words.', true); return; }
+  if (!safeName(convo.name, '')) { convo.name = `conversation_${stamp()}`; $('cname').value = convo.name; }
+  const folder = safeName(convo.name, 'conversation');
+  if (convo.folder !== folder) { lines.forEach(l => { l.file = null; }); convo.folder = folder; }
+  convoBusy = true; $('convoBtn').disabled = true; busy(true);
+  const st = $('convoStatus');
+  const t0 = performance.now();
+  try {
+    const todo = lines.map((l, i) => i).filter(i => (only && only.includes(i)) || !isFresh(lines[i]));
+    for (const [n, i] of todo.entries()) {
+      const l = lines[i];
+      renderLines(i); liveVoice = l.who;
+      setStatus(st, `Making line ${i + 1} (${n + 1} of ${todo.length})...`);
+      const seed = l.seed ?? 697;
+      const r = await api('/api/generate', {text: l.text.trim(), voice: 'caramel-2-' + l.who, style: l.tone, seed, ...quality(),
+                                            output: `${folder}/${pad2(i + 1)}`});
+      l.seed = seed; l.file = r.name; l.made = lineKey(l);
+      saveConvo();
+    }
+    renderLines();
+    setStatus(st, 'Joining the lines...');
+    const gap = Math.max(0, Math.min(3, Number($('gap').value) || 0));
+    const r = await api('/api/join', {files: lines.map(l => l.file), gap, name: folder});
+    const secs = (performance.now() - t0) / 1000;
+    setStatus(st, `Saved ${r.name}: ${r.duration.toFixed(1)} s of audio, made in ${secs.toFixed(0)} s.`);
+    await loadList(r.name);
+  } catch (err) {
+    setStatus(st, err.message, true);
+    renderLines();
+  } finally {
+    convoBusy = false; $('convoBtn').disabled = false; busy(false); liveVoice = '';
+  }
+}
+$('convoBtn').onclick = () => makeConvo();
+
+// ---------- live ----------
+let liveCtl = null;
+$('liveBtn').onclick = async () => {
+  const text = $('ltext').value.trim();
+  if (!text) return;
+  const voice = document.querySelector('input[name="lvoice"]:checked').value;
+  const st = $('liveStatus');
+  $('liveBtn').disabled = true; $('stopBtn').disabled = false;
+  liveCtl = new AbortController();
+  const ctx = audioCtx();
+  const sources = [];
+  const token = {voice: short(voice), el: null};
+  let at = 0, waiting = true;
+  busy(true); liveVoice = short(voice);
+  try {
+    setStatus(st, 'Starting...');
+    const t0 = performance.now();
+    const res = await fetch('/api/stream', {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: liveCtl.signal,
+      body: JSON.stringify({text, voice, style: $('lstyle').value, seed: Number($('lseed').value) || 0})});
+    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || res.statusText); }
+    const file = res.headers.get('X-Caramel-File');
+    const reader = res.body.getReader();
+    let rest = new Uint8Array(0), first = true, total = 0;
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      const buf = new Uint8Array(rest.length + value.length);
+      buf.set(rest); buf.set(value, rest.length);
+      const n = buf.length - (buf.length % 4);
+      rest = buf.slice(n);
+      if (!n) continue;
+      const samples = new Float32Array(buf.slice(0, n).buffer);
+      const ab = ctx.createBuffer(1, samples.length, 48000);
+      ab.copyToChannel(samples, 0);
+      const src = ctx.createBufferSource();
+      src.buffer = ab; src.connect(analyser);
+      at = Math.max(at, ctx.currentTime + 0.05);
+      src.start(at); at += ab.duration; total += ab.duration;
+      sources.push(src);
+      if (first) {
+        first = false; waiting = false; busy(false);
+        speaking = token;
+        setStatus(st, `Speaking. First sound after ${((performance.now() - t0) / 1000).toFixed(2)} s...`);
+      }
+    }
+    setStatus(st, `Done: ${total.toFixed(1)} s of audio, saved as ${file}.`);
+    setTimeout(() => loadList(), 300);
+    setTimeout(() => { if (speaking === token) speaking = null; }, Math.max(0, (at - ctx.currentTime) * 1000));
+  } catch (err) {
+    if (err.name === 'AbortError') { sources.forEach(s => { try { s.stop(); } catch {} }); setStatus(st, 'Stopped.'); }
+    else setStatus(st, err.message, true);
+    if (speaking === token) speaking = null;
+  } finally {
+    if (waiting) busy(false);
+    liveVoice = '';
+    $('liveBtn').disabled = false; $('stopBtn').disabled = true; liveCtl = null;
+  }
+};
+$('stopBtn').onclick = () => { if (liveCtl) liveCtl.abort(); };
+
+// ---------- start: the page opens while the model is still loading ----------
+const GO = ['sayBtn', 'convoBtn', 'liveBtn'];
+let loadingShown = false, wasReady = false;
+async function checkInfo() {
+  let i;
+  try { i = await fetch('/api/info').then(r => r.json()); }
+  catch { $('pill').className = 'pill error'; $('device').textContent = 'Not connected. Is the Caramel-2 window still open?'; wasReady = false; return setTimeout(checkInfo, 3000); }
+  if (i.folder) $('where').innerHTML = `Saved as WAV files in <code>${esc(i.folder)}</code>`;
+  if (i.device) {
+    $('pill').className = 'pill ready';
+    $('device').textContent = `Runs offline on ${i.device}`;
+    if (loadingShown) { loadingShown = false; busy(false); }
+    if (!wasReady) { wasReady = true; GO.forEach(id => { $(id).disabled = false; }); }
+    return setTimeout(checkInfo, 5000);  // notices if the window is closed
+  }
+  GO.forEach(id => { $(id).disabled = true; });
+  wasReady = false;
+  if (i.error) { $('pill').className = 'pill error'; $('device').textContent = i.error; return; }
+  if (!loadingShown) { loadingShown = true; busy(true); }
+  $('pill').className = 'pill loading';
+  $('device').textContent = 'Loading the voice model...';
+  setTimeout(checkInfo, 1000);
+}
+GO.forEach(id => { $(id).disabled = true; });
+checkInfo();
+const tab = localStorage.getItem('caramel-tab');
+if (tab) { const b = document.querySelector(`.tabs button[data-tab="${tab}"]`); if (b) b.click(); }
+loadList();
+</script>
+</body>
+</html>
